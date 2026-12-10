@@ -293,6 +293,19 @@ func (s *Store) ClearNonFavorites(ctx context.Context) (int64, error) {
 	return res.Changes, nil
 }
 
+// ListByIDs loads items preserving the given id order (for search hit lists).
+func (s *Store) ListByIDs(ctx context.Context, ids []string) ([]Item, error) {
+	out := make([]Item, 0, len(ids))
+	for _, id := range ids {
+		it, err := s.GetItem(ctx, id)
+		if err != nil {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out, nil
+}
+
 // GetSetting returns setting value or "" if missing.
 func (s *Store) GetSetting(ctx context.Context, key string) (string, error) {
 	rows, err := s.db.Query(ctx, `SELECT value FROM settings WHERE key = ?`, key)

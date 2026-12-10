@@ -30,13 +30,14 @@ type Options struct {
 type Watcher struct {
 	opts Options
 
-	mu         sync.Mutex
-	off        func()
-	lastHash   string
-	paused     atomic.Bool
-	selfWrite  atomic.Bool
-	stop       chan struct{}
-	stopped    chan struct{}
+	mu        sync.Mutex
+	off       func()
+	debounce  *time.Timer
+	lastHash  string
+	paused    atomic.Bool
+	selfWrite atomic.Bool
+	stopped   chan struct{}
+	running   atomic.Bool
 }
 
 func NewWatcher(opts Options) *Watcher {
@@ -46,7 +47,7 @@ func NewWatcher(opts Options) *Watcher {
 	if opts.MaxTextBytes <= 0 {
 		opts.MaxTextBytes = 1 << 20 // 1 MiB
 	}
-	return &Watcher{opts: opts, stop: make(chan struct{}), stopped: make(chan struct{})}
+	return &Watcher{opts: opts, stopped: make(chan struct{}, 1)}
 }
 
 // Start registers clipboard change listener.
@@ -56,42 +57,45 @@ func (w *Watcher) Start() {
 	if w.off != nil {
 		return
 	}
-	var timer *time.Timer
-	var timerMu sync.Mutex
+	w.running.Store(true)
 	w.off = mygo.Clipboard.OnChanged(func() {
-		if w.paused.Load() {
+		if !w.running.Load() || w.paused.Load() {
 			return
 		}
-		timerMu.Lock()
-		if timer != nil {
-			timer.Stop()
+		w.mu.Lock()
+		if w.debounce != nil {
+			w.debounce.Stop()
 		}
-		timer = time.AfterFunc(w.opts.Debounce, func() {
+		w.debounce = time.AfterFunc(w.opts.Debounce, func() {
+			if !w.running.Load() {
+				return
+			}
 			w.captureOnce()
 		})
-		timerMu.Unlock()
+		w.mu.Unlock()
 	})
-	go func() {
-		defer close(w.stopped)
-		<-w.stop
-	}()
 }
 
-// Stop unregisters and waits.
+// Stop unregisters and waits for pending debounce to settle.
 func (w *Watcher) Stop() {
 	w.mu.Lock()
 	off := w.off
 	w.off = nil
+	w.running.Store(false)
+	if w.debounce != nil {
+		w.debounce.Stop()
+		w.debounce = nil
+	}
 	w.mu.Unlock()
 	if off != nil {
 		off()
 	}
+	// brief wait so an in-flight AfterFunc can observe running=false
+	time.Sleep(w.opts.Debounce + 20*time.Millisecond)
 	select {
-	case <-w.stop:
+	case w.stopped <- struct{}{}:
 	default:
-		close(w.stop)
 	}
-	<-w.stopped
 }
 
 // Pause / Resume temporary capture control (tray menu).

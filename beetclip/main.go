@@ -115,17 +115,42 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 func (a *app) refresh() {
 	ctx := context.Background()
 	q := a.query.Get()
-	list, err := a.st.List(ctx, q, false, 300)
+	limit := 300
+
+	// Prefer SearchRouter so external full-text backends actually serve queries.
+	var list []store.Item
+	var err error
+	if search.NormalizeQuery(q) != "" && a.rt != nil {
+		res, serr := a.rt.Search(ctx, q, limit)
+		if serr == nil {
+			ids := make([]string, 0, len(res.Hits))
+			for _, h := range res.Hits {
+				ids = append(ids, h.ID)
+			}
+			list, err = a.st.ListByIDs(ctx, ids)
+			if res.Degraded {
+				a.backendName.Set(res.Backend)
+			} else {
+				a.backendName.Set(res.Backend)
+			}
+		} else {
+			list, err = a.st.List(ctx, q, false, limit)
+		}
+	} else {
+		list, err = a.st.List(ctx, q, false, limit)
+	}
 	if err != nil {
 		a.status.Set("加载失败: " + err.Error())
 		return
 	}
 	a.items.Set(list)
-	favs, err := a.st.List(ctx, q, true, 300)
+	favs, err := a.st.List(ctx, q, true, limit)
 	if err == nil {
 		a.favorites.Set(favs)
 	}
-	a.backendName.Set(a.rt.ActiveName())
+	if a.rt != nil {
+		a.backendName.Set(a.rt.ActiveName())
+	}
 }
 
 func (a *app) setStatus(msg string) {
@@ -190,6 +215,9 @@ func (a *app) saveFavorite() {
 func (a *app) unfavorite(id string) {
 	ctx := context.Background()
 	_ = a.st.RemoveFavorite(ctx, id)
+	if docs, err := a.st.ItemDocs(ctx, []string{id}); err == nil && len(docs) > 0 {
+		_ = a.rt.Index(ctx, toDocs(docs))
+	}
 	a.setStatus("已取消收藏")
 	a.refresh()
 }
@@ -220,10 +248,46 @@ func (a *app) applySettings() {
 		a.st.SetLimit(n)
 		_ = a.st.SetSetting(ctx, settingLimit, strconv.Itoa(n))
 	}
-	_ = a.st.SetSetting(ctx, settingBackend, strings.TrimSpace(a.backendName.Get()))
+	backend := strings.TrimSpace(a.backendName.Get())
+	_ = a.st.SetSetting(ctx, settingBackend, backend)
 	a.setStatus("设置已保存")
 	// re-register hotkey
 	a.registerHotkey()
+	// restart sidecar so new URLs take effect
+	a.activateBackend(backend)
+}
+
+// sidecarEnv builds process env from settings for the chosen backend.
+func (a *app) sidecarEnv(name string) map[string]string {
+	ctx := context.Background()
+	env := map[string]string{}
+	get := func(key string) string {
+		v, _ := a.st.GetSetting(ctx, key)
+		return v
+	}
+	// prefer live signal values (unsaved edits) then settings
+	switch name {
+	case "meilisearch":
+		env["MEILI_URL"] = firstNonEmpty(a.meiliURL.Get(), get(settingMeiliURL))
+		env["MEILI_KEY"] = get("meili_key")
+	case "elasticsearch":
+		env["ES_URL"] = firstNonEmpty(a.esURL.Get(), get(settingESURL))
+		env["ES_API_KEY"] = get("es_api_key")
+	case "redis":
+		env["REDIS_ADDR"] = firstNonEmpty(a.redisAddr.Get(), get(settingRedis))
+	case "memcached":
+		env["MEMCACHED_ADDR"] = firstNonEmpty(a.memAddr.Get(), get(settingMemcache))
+	}
+	return env
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }
 
 // activateBackend restarts sidecar for chosen backend name.
@@ -246,7 +310,7 @@ func (a *app) activateBackend(name string) {
 		a.setStatus("未找到插件: " + name + "（回退本地）")
 		return
 	}
-	sc, err := search.StartSidecar(ctx, name, path)
+	sc, err := search.StartSidecar(ctx, name, path, a.sidecarEnv(name))
 	if err != nil {
 		a.setStatus("启动失败: " + err.Error())
 		a.rt.SetActive(nil)
@@ -529,6 +593,8 @@ func (a *app) settingsView() {
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			ui.PrimaryButton("保存设置").OnClick(func() { a.applySettings() })
 			ui.Button("测试连接").OnClick(func() {
+				// restart with current form values so URLs are applied, then health-check
+				a.activateBackend(strings.TrimSpace(a.backendName.Get()))
 				h := a.rt.Health(context.Background())
 				if h.OK {
 					a.setStatus("连接正常: " + a.backendName.Get())

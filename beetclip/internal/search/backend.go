@@ -49,4 +49,7 @@ type Backend interface {
 	Delete(ctx context.Context, ids []string) error
 	Search(ctx context.Context, query string, limit int) (Result, error)
 	Close() error
+	// CacheOnly reports whether this backend is a cache (not full-text).
+	// Router always serves Search from local FTS for cache-only backends.
+	CacheOnly() bool
 }

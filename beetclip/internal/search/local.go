@@ -41,6 +41,8 @@ func (l *Local) Search(ctx context.Context, query string, limit int) (Result, er
 
 func (l *Local) Close() error { return nil }
 
+func (l *Local) CacheOnly() bool { return false }
+
 func errText(err error) string {
 	if err == nil {
 		return ""
@@ -71,6 +73,17 @@ func (r *Router) SetActive(b Backend) {
 	r.active = b
 	if b == nil {
 		r.lastErr = ""
+	}
+}
+
+// dropActive clears a dead external backend without closing twice.
+func (r *Router) dropActive() {
+	r.mu.Lock()
+	b := r.active
+	r.active = nil
+	r.mu.Unlock()
+	if b != nil {
+		_ = b.Close()
 	}
 }
 
@@ -138,10 +151,19 @@ func (r *Router) Search(ctx context.Context, query string, limit int) (Result, e
 	if b == nil {
 		return r.local.Search(ctx, query, limit)
 	}
+	// Cache-only backends never answer full-text; always local FTS.
+	if b.CacheOnly() {
+		res, err := r.local.Search(ctx, query, limit)
+		if err == nil {
+			res.Backend = "local+" + b.Name() + "-cache"
+		}
+		return res, err
+	}
 	res, err := b.Search(ctx, query, limit)
 	if err != nil {
 		r.setErr(err)
-		// degrade to local
+		// degrade to local and drop dead sidecar so UI reflects reality
+		r.dropActive()
 		lres, lerr := r.local.Search(ctx, query, limit)
 		if lerr == nil {
 			lres.Degraded = true

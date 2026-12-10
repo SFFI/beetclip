@@ -58,10 +58,9 @@ type SearchResult struct {
 type Sidecar struct {
 	name string
 	path string
-	args []string
-	env  []string
 
 	mu      sync.Mutex
+	writeMu sync.Mutex
 	cmd     *exec.Cmd
 	stdin   *os.File
 	stdout  *bufio.Scanner
@@ -96,10 +95,16 @@ func DiscoverSidecars(dir string) (map[string]string, error) {
 	return out, nil
 }
 
-// StartSidecar launches path and performs handshake.
-func StartSidecar(ctx context.Context, name, path string, args ...string) (*Sidecar, error) {
-	cmd := exec.Command(path, args...)
+// StartSidecar launches path with extra env and performs Health handshake.
+func StartSidecar(ctx context.Context, name, path string, env map[string]string) (*Sidecar, error) {
+	cmd := exec.Command(path)
 	cmd.Env = append(os.Environ(), "BEETCLIP_SIDECAR=1")
+	for k, v := range env {
+		if v == "" {
+			continue
+		}
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -115,7 +120,6 @@ func StartSidecar(ctx context.Context, name, path string, args ...string) (*Side
 	s := &Sidecar{
 		name:    name,
 		path:    path,
-		args:    args,
 		cmd:     cmd,
 		stdin:   stdin.(*os.File),
 		stdout:  bufio.NewScanner(stdoutPipe),
@@ -125,15 +129,27 @@ func StartSidecar(ctx context.Context, name, path string, args ...string) (*Side
 	s.stdout.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
 	go s.readLoop()
 
-	// Handshake Health
+	// Handshake: proto version + Health
 	hctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if _, err := s.call(hctx, "Health", nil); err != nil {
+	if _, err := s.call(hctx, "Health", map[string]any{"proto": ProtoVersion, "name": name}); err != nil {
 		_ = s.Close()
 		return nil, fmt.Errorf("handshake %s: %w", name, err)
 	}
 	return s, nil
 }
+
+// CacheOnly reports whether the named backend is cache-only (not full-text).
+func CacheOnly(name string) bool {
+	switch name {
+	case "redis", "memcached":
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *Sidecar) CacheOnly() bool { return CacheOnly(s.name) }
 
 func (s *Sidecar) readLoop() {
 	defer close(s.done)
@@ -182,12 +198,19 @@ func (s *Sidecar) call(ctx context.Context, method string, params map[string]any
 		return nil, err
 	}
 	buf = append(buf, '\n')
-	if _, err := s.stdin.Write(buf); err != nil {
+	stdin := s.stdin
+	s.mu.Unlock()
+
+	// Write outside the lock so readLoop can deliver responses concurrently.
+	s.writeMu.Lock()
+	_, werr := stdin.Write(buf)
+	s.writeMu.Unlock()
+	if werr != nil {
+		s.mu.Lock()
 		delete(s.pending, id)
 		s.mu.Unlock()
-		return nil, err
+		return nil, werr
 	}
-	s.mu.Unlock()
 
 	select {
 	case <-ctx.Done():

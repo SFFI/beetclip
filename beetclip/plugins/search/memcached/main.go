@@ -193,28 +193,8 @@ func main() {
 			}
 			respond(response{ID: req.ID, Result: map[string]any{"deleted": len(ids)}})
 		case "Search":
-			// Memcached cannot full-text; serve from local memory cache of indexed docs
-			// so router can still function when user selects this backend for testing.
-			q, _ := req.Params["query"].(string)
-			q = strings.ToLower(strings.TrimSpace(q))
-			limit := 50
-			if v, ok := req.Params["limit"].(float64); ok && v > 0 {
-				limit = int(v)
-			}
-			var hits []map[string]any
-			for _, d := range mem {
-				blob := strings.ToLower(d.Text + " " + d.Note)
-				if q == "" || strings.Contains(blob, q) {
-					hits = append(hits, map[string]any{"id": d.ID, "score": 1})
-					if len(hits) >= limit {
-						break
-					}
-				}
-			}
-			respond(response{ID: req.ID, Result: map[string]any{
-				"hits": hits, "total": len(hits),
-				"note": "memcached is cache-only; results come from sidecar memory",
-			}})
+			// Cache-only: refuse full-text so Router always falls back to local FTS.
+			respond(response{ID: req.ID, Error: "memcached is cache-only; use local FTS for search"})
 		default:
 			respond(response{ID: req.ID, Error: "unknown method"})
 		}

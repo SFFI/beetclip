@@ -208,24 +208,9 @@ func main() {
 			}
 			respond(response{ID: req.ID, Result: map[string]any{"deleted": len(ids)}})
 		case "Search":
-			// Redis is cache-first: substring over cached docs + memory
-			q, _ := req.Params["query"].(string)
-			q = strings.ToLower(strings.TrimSpace(q))
-			limit := 50
-			if v, ok := req.Params["limit"].(float64); ok && v > 0 {
-				limit = int(v)
-			}
-			var hits []map[string]any
-			for _, d := range mem {
-				blob := strings.ToLower(d.Text + " " + d.Note)
-				if q == "" || strings.Contains(blob, q) {
-					hits = append(hits, map[string]any{"id": d.ID, "score": 1})
-					if len(hits) >= limit {
-						break
-					}
-				}
-			}
-			respond(response{ID: req.ID, Result: map[string]any{"hits": hits, "total": len(hits)}})
+			// Cache-only for v1: Router always uses local FTS for full-text.
+			// Still accept the method for protocol compatibility.
+			respond(response{ID: req.ID, Error: "redis sidecar is cache-only; use local FTS for search"})
 		default:
 			respond(response{ID: req.ID, Error: "unknown method"})
 		}
