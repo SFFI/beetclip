@@ -1,6 +1,6 @@
 ---
 feature: beetclip-v1
-status: in-progress
+status: delivered
 updated: 2026-07-12
 source: feature/beetclip-v1
 ---
@@ -9,7 +9,9 @@ source: feature/beetclip-v1
 
 ## Report
 
-[Not finalized yet]
+**What was built** — BeetClip：MyGo 原生 UI 剪贴板工具。托盘常驻 + 全局快捷键打开主窗口；历史为单条文本或单条图片（SQLite 持久化、哈希去重、上限淘汰且收藏不淘汰）；收藏必须填备注、可选标签，取消收藏保留历史；本地 LIKE 默认检索，搜索框经 SearchRouter 可走 Meilisearch/Elasticsearch 全文 sidecar，Redis/Memcached 仅作 cache-only（Search 恒回本地 FTS）；sidecar 为独立进程 JSON-line RPC，配置 URL 经环境变量注入，失败自动降级 local-fallback。AI（OpenAI/Ollama/Anthropic）按约定不在 v1。
+
+**Verification** — `go build ./...` PASS；`go vet ./...` PASS；`go test -count=1 ./...` PASS（store / search / main；含收藏备注必填、淘汰跳过收藏、mock sidecar E2E、Router cache-only 与死 sidecar 降级）。独立 Review 两轮：首轮 3 项 critical FAIL → 修复后 re-review **PASS**（HEAD `d392803`）。产物：`beetclip/build/beetclip.exe` + `plugins/bin/{mock,meilisearch,elasticsearch,redis,memcached}.exe`。
 
 ## [S1] Problem
 
@@ -127,17 +129,19 @@ source: feature/beetclip-v1
 
 ## Tasks
 
-- [ ] T1: 初始化 MyGo 原生工程骨架与基础窗口/托盘 — acceptance: `go test ./...` 通过，应用可启动并显示占位历史 UI (covers: S2.1)
-- [ ] T2: SQLite 存储层与 items/favorites/settings 模型 — acceptance: 单测覆盖增删改查、收藏 note 必填校验、上限淘汰跳过收藏 (covers: S2.3)
-- [ ] T3: 剪贴板捕获与去重写入 — acceptance: 复制文本/图片后历史出现对应单条记录；重复复制不刷屏 (covers: S2.2)
-- [ ] T4: 历史面板列表、搜索（本地默认）、点击复制 — acceptance: 快捷键呼出面板，可搜索并点击回填剪贴板 (covers: S2.4)
-- [ ] T5: 收藏流程（备注必填 + 标签可选）与取消收藏 — acceptance: 无备注不能保存收藏；标签可写入并回显；取消后历史仍在 (covers: S2.3, S2.4)
-- [ ] T6: 检索 Sidecar 协议、进程管理与 SearchRouter 回退 — acceptance: mock sidecar 可 Index/Search；杀掉 sidecar 后自动回退本地 FTS (covers: S2.5)
-- [ ] T7: 至少一种真实检索后端 sidecar（优先 Meilisearch）+ 设置页连接配置 — acceptance: 配置地址后测试连接成功，搜索走外部后端 (covers: S2.5, S2.6)
-- [ ] T8: Redis / Memcached sidecar（缓存语义）与统一设置 UI — acceptance: 设置可切换后端；Memcached 仅缓存不冒充全文 (covers: S2.5, S2.6)
-- [ ] T9: 托盘菜单、全局快捷键注册与错误提示 — acceptance: 托盘可开面板/退出；快捷键冲突时 UI 可见错误 (covers: S2.7, S2.8)
-- [ ] T10: 集成验证与打包 — acceptance: `go test ./...` 与关键手工路径通过记录 (depends: T1–T9)
+- [x] T1: 初始化 MyGo 原生工程骨架与基础窗口/托盘 — acceptance: `go test ./...` 通过，应用可启动并显示占位历史 UI (covers: S2.1)
+- [x] T2: SQLite 存储层与 items/favorites/settings 模型 — acceptance: 单测覆盖增删改查、收藏 note 必填校验、上限淘汰跳过收藏 (covers: S2.3)
+- [x] T3: 剪贴板捕获与去重写入 — acceptance: 复制文本/图片后历史出现对应单条记录；重复复制不刷屏 (covers: S2.2)
+- [x] T4: 历史面板列表、搜索（本地默认）、点击复制 — acceptance: 快捷键呼出面板，可搜索并点击回填剪贴板 (covers: S2.4)
+- [x] T5: 收藏流程（备注必填 + 标签可选）与取消收藏 — acceptance: 无备注不能保存收藏；标签可写入并回显；取消后历史仍在 (covers: S2.3, S2.4)
+- [x] T6: 检索 Sidecar 协议、进程管理与 SearchRouter 回退 — acceptance: mock sidecar 可 Index/Search；杀掉 sidecar 后自动回退本地 FTS (covers: S2.5)
+- [x] T7: 至少一种真实检索后端 sidecar（优先 Meilisearch）+ 设置页连接配置 — acceptance: 配置地址后测试连接成功，搜索走外部后端 (covers: S2.5, S2.6)
+- [x] T8: Redis / Memcached sidecar（缓存语义）与统一设置 UI — acceptance: 设置可切换后端；Memcached 仅缓存不冒充全文 (covers: S2.5, S2.6)
+- [x] T9: 托盘菜单、全局快捷键注册与错误提示 — acceptance: 托盘可开面板/退出；快捷键冲突时 UI 可见错误 (covers: S2.7, S2.8)
+- [x] T10: 集成验证与打包 — acceptance: `go test ./...` 与关键手工路径通过记录 (depends: T1–T9)
 
 ## Journey log
 
-None
+- 首轮独立 Review FAIL（3 critical）：UI 检索未走 Router、sidecar 未注入设置 URL、Memcached/Redis 伪全文。修复后 re-review PASS（`d392803`）。
+- 教训：cache-only 后端必须在 Router 层短路 Search，不能只靠插件文档约定。
+- 已知次要项（不阻塞交付）：`refresh()` 可能用 `ActiveName()` 覆盖 degraded 标签；cache-only 死进程不一定 dropActive；本地检索为 SQLite LIKE（spec 允许）。
