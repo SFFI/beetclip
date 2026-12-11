@@ -4,6 +4,10 @@
   "version": "1.1.0",
   "out": "build",
   "i18n": { "dir": "locales", "source": "zh-Hans" },
+  "updates": {
+    "publicKey": "9thaW2fn05ljw53tDplj2eV1vviZKQ+oiHcE4kBsCWE=",
+    "github": "SFFI/beetclip"
+  },
   "ios": { "minimumSystemVersion": "17.0" },
   "android": { "minSdk": 26 }
 }

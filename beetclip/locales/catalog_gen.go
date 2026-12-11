@@ -1054,6 +1054,18 @@ func (msgs Messages) CloseQuit() string {
 	return Catalog.Format(msgs.locale, "closeQuit", nil)
 }
 
+// CheckUpdates says "检查更新"
+// in the language the app shows.
+func CheckUpdates() string {
+	return i18n.Say(func(l string) string { return In(l).CheckUpdates() })
+}
+
+// CheckUpdates says "检查更新"
+// in the language of msgs.
+func (msgs Messages) CheckUpdates() string {
+	return Catalog.Format(msgs.locale, "checkUpdates", nil)
+}
+
 // ReloadLanguages says "重新加载语言文件"
 // in the language the app shows.
 func ReloadLanguages() string {

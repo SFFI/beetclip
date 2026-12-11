@@ -61,6 +61,27 @@
 
 ---
 
+## 热更新（GitHub Release 标签）
+
+基于 **GitHub Tags / Releases**（如 `v1.2.0`）的 **签名校验热更新**（MyGo Updater）：
+
+1. **密钥**（已执行 `mygo keygen`，私钥勿提交仓库）  
+   - 公钥：`beetclip/mygo.json` → `updates.publicKey`  
+   - 私钥：默认 `%AppData%\mygo\update-keys\mygo-update.key`（或 `MYGO_UPDATER_PRIVATE_KEY`）  
+2. **检查方式**：**仅手动**（已关闭后台自动检查）  
+   - 托盘菜单 → **检查更新**  
+   - 设置 → 通用 → **检查更新**  
+   - 弹出官方更新窗口：安装 / 稍后 / 跳过该版本  
+3. **发布新版本**：  
+   - 更新 `CHANGELOG.md` 中该版本章节（`## 1.2.0`）  
+   - 提升 `mygo.json` 的 `version`  
+   - `.\build.ps1`（自动读私钥）→ 打 tag `v1.2.0` → `mygo build` 产物与 `update-windows-amd64.json` 上传 GitHub Release（正式版，非预发布）  
+4. 已安装应用通过 `updates.github: SFFI/beetclip` 读取最新正式 Release 清单并校验签名。
+
+开发构建（`mygo dev`）无法自我更新，手动检查会提示原因。
+
+---
+
 ## 多语言（i18n）
 
 消息目录在 `beetclip/locales/`，**JSON 配置**：

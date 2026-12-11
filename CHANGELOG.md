@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **热更新**：按 GitHub Release 标签（`vX.Y.Z`）签名校验更新；**仅手动**检查（托盘 / 设置 → 检查更新），官方更新窗口
+
 ## v1.1.0
 
 ### Features

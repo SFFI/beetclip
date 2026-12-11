@@ -20,6 +20,18 @@ if ($Clean) {
 }
 
 Write-Host "==> mygo build (includes Sqlitecore native module)"
+# Signed hot-update builds: set MYGO_UPDATER_PRIVATE_KEY to the key from
+#   mygo keygen  (default: %AppData%\mygo\update-keys\mygo-update.key)
+# Without the key the app builds but cannot publish update manifests.
+if (-not $env:MYGO_UPDATER_PRIVATE_KEY) {
+    $keyPath = Join-Path $env:APPDATA "mygo\update-keys\mygo-update.key"
+    if (Test-Path $keyPath) {
+        $env:MYGO_UPDATER_PRIVATE_KEY = Get-Content -Raw $keyPath
+        Write-Host "  loaded updater key from $keyPath"
+    } else {
+        Write-Host "  ! MYGO_UPDATER_PRIVATE_KEY not set — update manifests will NOT be written"
+    }
+}
 go tool mygo build -skip-installer
 if ($LASTEXITCODE -ne 0) { throw "mygo build failed" }
 

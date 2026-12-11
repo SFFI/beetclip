@@ -26,6 +26,7 @@ import (
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/plugins/updater"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -1010,18 +1011,21 @@ func (a *app) settingsView() {
 				ui.Text(locales.HintCache()).Style(muted)
 				ui.Text(locales.HintAI()).Style(muted)
 
-				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
-					ui.Button(locales.TestConnection()).OnClick(func() {
-						a.activateBackend(strings.TrimSpace(a.backendName.Get()))
-						h := a.rt.Health(context.Background())
-						if h.OK {
-							a.setStatus(locales.ConnOk(a.backendName.Get()))
-						} else {
-							a.setStatus(locales.ConnFail(h.Detail))
-						}
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+						ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
+						ui.Button(locales.TestConnection()).OnClick(func() {
+							a.activateBackend(strings.TrimSpace(a.backendName.Get()))
+							h := a.rt.Health(context.Background())
+							if h.OK {
+								a.setStatus(locales.ConnOk(a.backendName.Get()))
+							} else {
+								a.setStatus(locales.ConnFail(h.Detail))
+							}
+						})
+						ui.Button(locales.CheckUpdates()).OnClick(func() {
+							updater.CheckForUpdates()
+						})
 					})
-				})
 			})
 		})
 	})
@@ -1136,6 +1140,11 @@ func handleTrayClick() {
 }
 
 func main() {
+	// Official updater window; manual checks only (no background polling).
+	mygo.Use(updater.New(updater.Options{
+		DisableAutomaticChecks: true,
+	}))
+
 	// Prefer locale JSON on disk over the embedded catalog (hot-reloadable).
 	if exe, err := os.Executable(); err == nil {
 		if cat, dir, err := dynlang.Load(dynlang.DirCandidates(exe, userDataDir()), "zh-Hans"); err == nil && cat != nil {
@@ -1214,6 +1223,9 @@ func main() {
 			ToolTip: locales.TrayTooltip(),
 			Menu: mygo.NewMenu([]*mygo.MenuItem{
 				{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) { showMain() }},
+				{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
+					updater.CheckForUpdates()
+				}},
 				{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
 					watcher.Pause()
 					if a != nil {
