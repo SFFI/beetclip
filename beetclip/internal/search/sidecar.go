@@ -98,6 +98,7 @@ func DiscoverSidecars(dir string) (map[string]string, error) {
 // StartSidecar launches path with extra env and performs Health handshake.
 func StartSidecar(ctx context.Context, name, path string, env map[string]string) (*Sidecar, error) {
 	cmd := exec.Command(path)
+	hideConsole(cmd)
 	cmd.Env = append(os.Environ(), "BEETCLIP_SIDECAR=1")
 	for k, v := range env {
 		if v == "" {

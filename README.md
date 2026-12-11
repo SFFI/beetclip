@@ -1,0 +1,218 @@
+# BeetClip
+
+> 感谢 [Beetroot](https://github.com/beetrootapp/beetroot)——优秀的剪贴板历史工具，给了我们很多产品与交互上的启发。BeetClip 是站在它肩膀上、面向可插拔检索与自定义扩展的另一条实现路径。
+
+**BeetClip** 是一款用 [MyGo](https://mygo.run/)（Go 原生 UI）实现的桌面剪贴板历史工具：托盘常驻、全局快捷键呼出、文本/图片历史、带备注与标签的收藏，以及可切换的检索后端插件（Sidecar 进程）。
+
+- **平台**：Windows（主要开发与验证环境）；MyGo 理论上也支持 macOS / Linux  
+- **语言 / 框架**：Go + MyGo 原生 UI（无 cgo、无 Electron）  
+- **许可证**：以仓库内声明为准  
+
+---
+
+## 为什么是 BeetClip（与 Beetroot 的不同）
+
+| 维度 | Beetroot（参考） | BeetClip |
+|------|------------------|----------|
+| 定位 | 成熟的剪贴板历史体验 | 同类能力 + **可插拔检索架构** |
+| 存储与查询 | 内置本地检索 | **本地默认**，并可切换 **Meilisearch / Elasticsearch** 等 sidecar |
+| 扩展方式 | 产品内置能力 | **每个插件独立进程 + 自己的设置弹框**（schema 由插件声明） |
+| 缓存型后端 | — | **Redis / Memcached** 仅作缓存，全文仍走本地（不冒充全文检索） |
+| AI | — | 规划中（整理历史、清理不常用条目等），**v1.0 不含** |
+| 实现栈 | 各平台原生/既有栈 | **MyGo + 纯 Go**，单二进制友好 |
+
+相同点：都把「历史可找回、可收藏」作为核心；都强调轻量常驻。不同点在于 BeetClip 把**检索后端做成了可替换的插件协议**，方便以后接企业内已有的搜索/缓存设施。
+
+---
+
+## 功能一览
+
+- **剪贴板历史**：单条 **文本** 或 **图片**；内容哈希去重；可配置上限，淘汰时**跳过收藏**
+- **收藏**：必须填写 **备注**，可选 **标签**；取消收藏后历史仍保留
+- **全局快捷键**：默认 `Ctrl+Shift+V`；设置页用 **快捷键录制控件** 改键（需含 Ctrl/Alt/Super 或 F 键）
+- **关闭窗口**：可选「最小化到托盘」或「退出程序」
+- **托盘**：**双击**打开主窗口；单击/右击出菜单；可暂停/恢复捕获
+- **检索**  
+  - 默认：本地 SQLite（LIKE）  
+  - 插件：`meilisearch` / `elasticsearch`（全文）、`redis` / `memcached`（缓存）、`mock`（协议测试）  
+  - 失败自动 **降级本地**，状态栏可见  
+- **插件设置**：每个插件自己的配置弹框与配置文件（见下文）
+
+---
+
+## 目录结构
+
+```text
+.
+├── beetclip/                 # 应用与插件源码
+│   ├── main.go               # UI、托盘、快捷键、插件设置弹框
+│   ├── internal/
+│   │   ├── store/            # SQLite 历史 / 收藏
+│   │   ├── capture/          # 剪贴板监听
+│   │   └── search/           # SearchRouter、Sidecar RPC
+│   ├── plugins/search/
+│   │   ├── settings/         # 插件配置读写（共享库）
+│   │   ├── meilisearch/
+│   │   ├── elasticsearch/
+│   │   ├── redis/
+│   │   ├── memcached/
+│   │   └── mock/
+│   └── mygo.json
+├── docs/compose/spec/        # 功能规格（Compose Next）
+└── README.md
+```
+
+---
+
+## 环境要求
+
+- **Go 1.27.3+**（`go.mod` 会按需切换 toolchain）  
+- 构建 MyGo 工具：模块内已通过 `tool github.com/egoist/mygo/cmd/mygo` 引用  
+- Windows 下日常运行 **不需要** 安装 Meilisearch 等外部服务；只有启用对应插件时才需要  
+
+---
+
+## 编译
+
+在仓库根目录：
+
+```powershell
+cd beetclip
+
+# 主程序（Windows 无控制台窗口）
+go build -ldflags="-H=windowsgui" -o build\beetclip.exe .
+
+# 检索插件 sidecar
+$pkgs = @("mock","meilisearch","elasticsearch","redis","memcached")
+foreach ($p in $pkgs) {
+  go build -ldflags="-H=windowsgui" -o "plugins\bin\$p.exe" "./plugins/search/$p"
+}
+New-Item -ItemType Directory -Force -Path build\plugins\bin | Out-Null
+Copy-Item plugins\bin\*.exe build\plugins\bin\ -Force
+```
+
+或使用 MyGo 官方打包（安装包等）：
+
+```powershell
+cd beetclip
+go tool mygo build
+```
+
+**测试：**
+
+```powershell
+go test ./...
+```
+
+---
+
+## 运行
+
+```powershell
+.\build\beetclip.exe
+```
+
+1. 看任务栏托盘区（或 `^` 溢出区）中的 BeetClip 图标  
+2. **双击**图标或按 `Ctrl+Shift+V` 打开主窗口  
+3. 复制一段文本，在「历史」中确认已记录  
+
+开发热重载：
+
+```powershell
+cd beetclip
+go tool mygo dev
+```
+
+---
+
+## 启用检索插件
+
+### 1. 准备二进制
+
+将 sidecar 放到主程序能发现的目录之一（按查找顺序）：
+
+- `<用户数据>\plugins\bin\`  
+- 与 `beetclip.exe` 同级的 `plugins\bin\`  
+- `<用户数据>\plugins\search\`  
+
+编译产物默认在 `beetclip\plugins\bin\`，复制到 `build\plugins\bin\` 即可随主程序分发。
+
+### 2. 在设置中启用
+
+打开 **设置 → 检索后端**：
+
+- 每一行：**启用 / 重启** + **设置…**  
+- 当前运行中的插件显示绿色 **「已启动」**  
+- 已是当前后端时再点启用会提示 **「已在运行」**，避免重复拉起进程  
+
+### 3. 插件自己的设置弹框
+
+连接参数**不在**主设置页填写，而在各插件的 **「设置…」** 弹框中（字段由插件通过 RPC 声明）：
+
+| 插件 | 配置项（示例） | 配置文件 |
+|------|----------------|----------|
+| meilisearch | 服务地址、API Key | `<用户数据>\plugin-config\meilisearch.json` |
+| elasticsearch | 服务地址、API Key | `…\elasticsearch.json` |
+| redis | 地址 | `…\redis.json` |
+| memcached | 地址 | `…\memcached.json` |
+| mock | 备注（测试用） | `…\mock.json` |
+
+保存后若该插件正在使用，会**自动重启** sidecar 以加载新配置。
+
+### 4. 外部服务示例（可选）
+
+**Meilisearch：**
+
+```powershell
+# 例：Docker
+docker run -d -p 7700:7700 --name meili getmeili/meilisearch:v1.11
+# 若开启鉴权，在插件设置里填 Master Key
+```
+
+**Elasticsearch / Redis / Memcached** 同理：本机或局域网起好服务后，在插件设置里填地址即可。
+
+### 5. 协议说明（给插件作者）
+
+主进程 ↔ sidecar 使用 **stdio JSON-Line RPC**：
+
+- `Health` / `Index` / `Delete` / `Search`  
+- `SettingsSchema` / `GetSettings` / `SetSettings`  
+
+环境变量 `BEETCLIP_CONFIG_DIR` 指向插件配置目录；**配置读写由插件完成**，主程序只负责按 schema 渲染表单。
+
+`redis` / `memcached` 为 **cache-only**：`Search` 会被拒绝并回退本地全文，避免假装成搜索引擎。
+
+---
+
+## 默认快捷键与托盘
+
+| 操作 | 行为 |
+|------|------|
+| `Ctrl+Shift+V` | 打开主窗口 |
+| 托盘双击 | 打开主窗口 |
+| 托盘单击 / 右击 | 弹出菜单 |
+| 窗口关闭按钮 | 选择「最小化到托盘」或「退出程序」 |
+
+---
+
+## 路线图（非承诺）
+
+- [ ] AI 整理历史（总结、清理低频、提取信息）— OpenAI / Ollama / Anthropic  
+- [ ] 图片 OCR 进入全文索引  
+- [ ] 外部索引同步 outbox / 重试  
+- [ ] 密钥进系统凭据库  
+- [ ] 更完整的安装包与自动更新  
+
+---
+
+## 致谢
+
+- **[Beetroot](https://github.com/beetrootapp/beetroot)** — 剪贴板历史产品的标杆参考，本项目在思路上深受启发，特此致谢。  
+- **[MyGo](https://mygo.run/)** — 提供原生 UI、托盘、全局快捷键、SQLite 等桌面能力。  
+- **Meilisearch / Elasticsearch / Redis / Memcached** 社区 — 检索与缓存生态。  
+
+---
+
+## 许可证
+
+请以仓库中 LICENSE 文件为准；若尚未添加，在发布前补充开源许可证。

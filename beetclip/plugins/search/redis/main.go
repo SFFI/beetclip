@@ -1,6 +1,5 @@
-// Command redis is a BeetClip sidecar using Redis as a hot-query cache / simple lookup.
-// Full-text primary remains SQLite; this backend stores recent query results and
-// supports exact id lookup via HGET-style keys. Env: REDIS_ADDR (127.0.0.1:6379).
+// Command redis is a BeetClip sidecar using Redis as a hot-query cache.
+// Settings live in the plugin's own config file.
 package main
 
 import (
@@ -13,7 +12,29 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/beetclip/beetclip/plugins/search/settings"
 )
+
+const pluginName = "redis"
+
+func schema() settings.Schema {
+	return settings.Schema{
+		Title: "Redis 缓存设置",
+		Fields: []settings.Field{
+			{Key: "addr", Label: "地址", Type: "text", Placeholder: "127.0.0.1:6379", Default: "127.0.0.1:6379"},
+		},
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
 
 type Doc struct {
 	ID         string   `json:"id"`
@@ -155,10 +176,11 @@ func readFull(r *bufio.Reader, buf []byte) (int, error) {
 }
 
 func main() {
-	addr := os.Getenv("REDIS_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:6379"
+	vals, _ := settings.Load(pluginName, schema())
+	if v := os.Getenv("REDIS_ADDR"); v != "" {
+		vals["addr"] = v
 	}
+	addr := firstNonEmpty(vals["addr"], "127.0.0.1:6379")
 	rc := &redisClient{addr: addr}
 
 	sc := bufio.NewScanner(os.Stdin)
@@ -180,6 +202,31 @@ func main() {
 			continue
 		}
 		switch req.Method {
+		case "SettingsSchema":
+			respond(response{ID: req.ID, Result: schema()})
+		case "GetSettings":
+			v, err := settings.Load(pluginName, schema())
+			if err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: v})
+		case "SetSettings":
+			raw, _ := json.Marshal(req.Params["values"])
+			var values map[string]string
+			_ = json.Unmarshal(raw, &values)
+			if err := settings.Save(pluginName, values); err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			rc.mu.Lock()
+			if rc.conn != nil {
+				rc.conn.Close()
+				rc.conn = nil
+			}
+			rc.addr = firstNonEmpty(values["addr"], "127.0.0.1:6379")
+			rc.mu.Unlock()
+			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			_, err := rc.command("PING")
 			respond(response{ID: req.ID, Result: map[string]any{

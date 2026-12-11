@@ -1,5 +1,5 @@
 // Command meilisearch is a BeetClip sidecar that bridges to a Meilisearch HTTP API.
-// Configure with env MEILI_URL (default http://127.0.0.1:7700) and MEILI_KEY.
+// Settings live in the plugin's own config file (see plugins/search/settings).
 package main
 
 import (
@@ -13,9 +13,22 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/beetclip/beetclip/plugins/search/settings"
 )
 
 const indexUID = "beetclip"
+const pluginName = "meilisearch"
+
+func schema() settings.Schema {
+	return settings.Schema{
+		Title: "Meilisearch 设置",
+		Fields: []settings.Field{
+			{Key: "url", Label: "服务地址", Type: "url", Placeholder: "http://127.0.0.1:7700", Default: "http://127.0.0.1:7700"},
+			{Key: "key", Label: "API Key / Master Key", Type: "password", Secret: true, Placeholder: "留空表示未开启鉴权"},
+		},
+	}
+}
 
 type Doc struct {
 	ID         string   `json:"id"`
@@ -94,11 +107,20 @@ func (c *client) ensure() error {
 }
 
 func main() {
-	base := os.Getenv("MEILI_URL")
-	if base == "" {
-		base = "http://127.0.0.1:7700"
+	sc0 := schema()
+	vals, _ := settings.Load(pluginName, sc0)
+	// env overrides for advanced use
+	if v := os.Getenv("MEILI_URL"); v != "" {
+		vals["url"] = v
 	}
-	c := &client{base: base, key: os.Getenv("MEILI_KEY"), http: &http.Client{Timeout: 5 * time.Second}}
+	if v := os.Getenv("MEILI_KEY"); v != "" {
+		vals["key"] = v
+	}
+	c := &client{
+		base: firstNonEmpty(vals["url"], "http://127.0.0.1:7700"),
+		key:  vals["key"],
+		http: &http.Client{Timeout: 5 * time.Second},
+	}
 
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
@@ -116,6 +138,29 @@ func main() {
 			continue
 		}
 		switch req.Method {
+		case "SettingsSchema":
+			respond(response{ID: req.ID, Result: schema()})
+		case "GetSettings":
+			v, err := settings.Load(pluginName, schema())
+			if err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: v})
+		case "SetSettings":
+			raw, _ := json.Marshal(req.Params["values"])
+			var values map[string]string
+			_ = json.Unmarshal(raw, &values)
+			if err := settings.Save(pluginName, values); err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			c.mu.Lock()
+			c.base = firstNonEmpty(values["url"], "http://127.0.0.1:7700")
+			c.key = values["key"]
+			c.ready = false
+			c.mu.Unlock()
+			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			_, err := c.do(http.MethodGet, "/health", nil)
 			respond(response{ID: req.ID, Result: map[string]any{
@@ -184,4 +229,13 @@ func errText(err error) string {
 		return ""
 	}
 	return err.Error()
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
 }

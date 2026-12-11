@@ -4,11 +4,14 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/beetclip/beetclip/internal/capture"
@@ -24,7 +27,9 @@ const (
 	settingLimit    = "history_limit"
 	settingBackend  = "search_backend"
 	settingMeiliURL = "meili_url"
+	settingMeiliKey = "meili_key"
 	settingESURL    = "es_url"
+	settingESKey    = "es_api_key"
 	settingRedis    = "redis_addr"
 	settingMemcache = "memcached_addr"
 )
@@ -43,11 +48,9 @@ type app struct {
 	status      *ui.Signal[string]
 	paused      *ui.Signal[bool]
 	hotkey      *ui.Signal[string]
+	hotkeyKS    *ui.Signal[ui.KeyShortcut]
 	backendName *ui.Signal[string]
-	meiliURL    *ui.Signal[string]
-	esURL       *ui.Signal[string]
-	redisAddr   *ui.Signal[string]
-	memAddr     *ui.Signal[string]
+	activePlug  *ui.Signal[string] // "local" or plugin name currently running
 	limitStr    *ui.Signal[string]
 
 	// favorite editor
@@ -57,8 +60,28 @@ type app struct {
 	favTags      *ui.Signal[string]
 	favError     *ui.Signal[string]
 
+	// plugin settings dialog (schema comes from the sidecar)
+	plugOpen    *ui.Signal[bool]
+	plugTitle   *ui.Signal[string]
+	plugName    *ui.Signal[string]
+	plugError   *ui.Signal[string]
+	plugFields  *ui.Store[[]pluginField]
+	plugTesting *ui.Signal[bool]
+	plugSidecar *search.Sidecar
+
 	imagesDir string
 	pluginDir string
+	configDir string
+}
+
+// pluginField is one row in the dynamic plugin settings dialog.
+type pluginField struct {
+	Key         string
+	Label       string
+	Type        string
+	Placeholder string
+	Secret      bool
+	Value       *ui.Signal[string]
 }
 
 func userDataDir() string {
@@ -80,10 +103,14 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		limit = "500"
 	}
 	backend, _ := st.GetSetting(ctx, settingBackend)
-	meili, _ := st.GetSetting(ctx, settingMeiliURL)
-	es, _ := st.GetSetting(ctx, settingESURL)
-	redis, _ := st.GetSetting(ctx, settingRedis)
-	mem, _ := st.GetSetting(ctx, settingMemcache)
+
+	var ks ui.KeyShortcut
+	if parsed, err := ui.ParseKeyShortcut(hk); err == nil {
+		ks = parsed
+	}
+
+	cfgDir := filepath.Join(userDataDir(), "plugin-config")
+	_ = os.MkdirAll(cfgDir, 0o755)
 
 	return &app{
 		st:           st,
@@ -96,19 +123,24 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		status:       ui.NewSignal("就绪"),
 		paused:       ui.NewSignal(false),
 		hotkey:       ui.NewSignal(hk),
+		hotkeyKS:     ui.NewSignal(ks),
 		backendName:  ui.NewSignal(backend),
-		meiliURL:     ui.NewSignal(meili),
-		esURL:        ui.NewSignal(es),
-		redisAddr:    ui.NewSignal(redis),
-		memAddr:      ui.NewSignal(mem),
+		activePlug:   ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:     ui.NewSignal(limit),
 		favOpen:      ui.NewSignal(false),
 		favItemID:    ui.NewSignal(""),
 		favNote:      ui.NewSignal(""),
 		favTags:      ui.NewSignal(""),
 		favError:     ui.NewSignal(""),
+		plugOpen:     ui.NewSignal(false),
+		plugTitle:    ui.NewSignal(""),
+		plugName:     ui.NewSignal(""),
+		plugError:    ui.NewSignal(""),
+		plugFields:   ui.NewStore([]pluginField{}),
+		plugTesting:  ui.NewSignal(false),
 		imagesDir:    imagesDir,
 		pluginDir:    pluginDir,
+		configDir:    cfgDir,
 	}
 }
 
@@ -240,10 +272,6 @@ func (a *app) clearNonFav() {
 func (a *app) applySettings() {
 	ctx := context.Background()
 	_ = a.st.SetSetting(ctx, settingHotkey, strings.TrimSpace(a.hotkey.Get()))
-	_ = a.st.SetSetting(ctx, settingMeiliURL, strings.TrimSpace(a.meiliURL.Get()))
-	_ = a.st.SetSetting(ctx, settingESURL, strings.TrimSpace(a.esURL.Get()))
-	_ = a.st.SetSetting(ctx, settingRedis, strings.TrimSpace(a.redisAddr.Get()))
-	_ = a.st.SetSetting(ctx, settingMemcache, strings.TrimSpace(a.memAddr.Get()))
 	if n, err := strconv.Atoi(strings.TrimSpace(a.limitStr.Get())); err == nil && n > 0 {
 		a.st.SetLimit(n)
 		_ = a.st.SetSetting(ctx, settingLimit, strconv.Itoa(n))
@@ -251,34 +279,236 @@ func (a *app) applySettings() {
 	backend := strings.TrimSpace(a.backendName.Get())
 	_ = a.st.SetSetting(ctx, settingBackend, backend)
 	a.setStatus("设置已保存")
-	// re-register hotkey
 	a.registerHotkey()
-	// restart sidecar so new URLs take effect
 	a.activateBackend(backend)
 }
 
-// sidecarEnv builds process env from settings for the chosen backend.
+// sidecarEnv only points plugins at the shared config directory; each plugin
+// owns its own settings file under that directory.
 func (a *app) sidecarEnv(name string) map[string]string {
+	return map[string]string{"BEETCLIP_CONFIG_DIR": a.configDir}
+}
+
+// ensureSidecar returns the running sidecar for name, or starts one.
+// When name is the active backend, the existing process is reused (not closed by settings UI).
+func (a *app) ensureSidecar(name string) (*search.Sidecar, error) {
+	if name == "" || name == "local" {
+		return nil, fmt.Errorf("本地后端无插件设置")
+	}
+	// Reuse already-running active sidecar to avoid duplicate processes.
+	if b := a.rt.ActiveBackend(); b != nil {
+		if sc, ok := b.(*search.Sidecar); ok && sc.Name() == name {
+			return sc, nil
+		}
+	}
+	path := findPluginBinary(a.pluginDir, name)
+	if path == "" {
+		return nil, fmt.Errorf("未找到插件 %s", name)
+	}
+	return search.StartSidecar(context.Background(), name, path, a.sidecarEnv(name))
+}
+
+// isPluginRunning reports whether a sidecar for name is the active backend.
+func (a *app) isPluginRunning(name string) bool {
+	if name == "" || name == "local" {
+		return a.activePlug.Get() == "local"
+	}
+	return a.rt.IsActive(name) && a.activePlug.Get() == name
+}
+
+// openPluginSettings loads schema+values from the plugin and shows its dialog.
+func (a *app) openPluginSettings(name string) {
+	if name == "" || name == "local" {
+		a.setStatus("本地后端没有插件设置")
+		return
+	}
+	a.plugName.Set(name)
+	a.plugTitle.Set(name + " 设置")
+	a.plugError.Set("")
+	a.plugFields.Set(nil)
+	a.plugOpen.Set(true)
+
+	go func() {
+		sc, err := a.ensureSidecar(name)
+		if err != nil {
+			win := mainWin
+			if win != nil {
+				win.Update(func() {
+					a.plugError.Set(err.Error())
+				})
+			}
+			return
+		}
+		// Keep temporary sidecar until dialog closes — store on app for save.
+		ctx := context.Background()
+		schema, err := sc.SettingsSchemaRPC(ctx)
+		if err != nil {
+			_ = sc.Close()
+			if win := mainWin; win != nil {
+				win.Update(func() { a.plugError.Set(err.Error()) })
+			}
+			return
+		}
+		values, _ := sc.GetSettingsRPC(ctx)
+		fields := make([]pluginField, 0, len(schema.Fields))
+		for _, f := range schema.Fields {
+			val := values[f.Key]
+			if val == "" {
+				val = f.Default
+			}
+			fields = append(fields, pluginField{
+				Key:         f.Key,
+				Label:       f.Label,
+				Type:        f.Type,
+				Placeholder: f.Placeholder,
+				Secret:      f.Secret || f.Type == "password",
+				Value:       ui.NewSignal(val),
+			})
+		}
+		title := schema.Title
+		if title == "" {
+			title = name + " 设置"
+		}
+		if win := mainWin; win != nil {
+			win.Update(func() {
+				a.plugTitle.Set(title)
+				a.plugFields.Set(fields)
+				a.plugSidecar = sc // kept until save/close
+			})
+		} else {
+			_ = sc.Close()
+		}
+	}()
+}
+
+func (a *app) savePluginSettings() {
+	name := a.plugName.Get()
+	sc := a.plugSidecar
+	if sc == nil {
+		// restart and save via new process
+		go func() {
+			tmp, err := a.ensureSidecar(name)
+			if err != nil {
+				if win := mainWin; win != nil {
+					win.Update(func() { a.plugError.Set(err.Error()) })
+				}
+				return
+			}
+			a.doSavePluginSettings(tmp, name)
+			_ = tmp.Close()
+		}()
+		return
+	}
+	go a.doSavePluginSettings(sc, name)
+}
+
+func (a *app) doSavePluginSettings(sc *search.Sidecar, name string) {
+	values := map[string]string{}
+	for _, f := range a.plugFields.Peek() {
+		if f.Value != nil {
+			values[f.Key] = f.Value.Get()
+		}
+	}
 	ctx := context.Background()
-	env := map[string]string{}
-	get := func(key string) string {
-		v, _ := a.st.GetSetting(ctx, key)
-		return v
+	if err := sc.SetSettingsRPC(ctx, values); err != nil {
+		if win := mainWin; win != nil {
+			win.Update(func() { a.plugError.Set(err.Error()) })
+		}
+		return
 	}
-	// prefer live signal values (unsaved edits) then settings
-	switch name {
-	case "meilisearch":
-		env["MEILI_URL"] = firstNonEmpty(a.meiliURL.Get(), get(settingMeiliURL))
-		env["MEILI_KEY"] = get("meili_key")
-	case "elasticsearch":
-		env["ES_URL"] = firstNonEmpty(a.esURL.Get(), get(settingESURL))
-		env["ES_API_KEY"] = get("es_api_key")
-	case "redis":
-		env["REDIS_ADDR"] = firstNonEmpty(a.redisAddr.Get(), get(settingRedis))
-	case "memcached":
-		env["MEMCACHED_ADDR"] = firstNonEmpty(a.memAddr.Get(), get(settingMemcache))
+	// If this backend is active, restart so new settings load.
+	active := a.backendName.Get()
+	if win := mainWin; win != nil {
+		win.Update(func() {
+			a.plugOpen.Set(false)
+			a.setStatus(name + " 设置已保存")
+			if a.plugSidecar != nil && a.plugSidecar != sc {
+				_ = a.plugSidecar.Close()
+			}
+			a.plugSidecar = nil
+		})
 	}
-	return env
+	if active == name {
+		a.activateBackend(name)
+	}
+}
+
+func (a *app) closePluginSettings() {
+	if a.plugSidecar != nil {
+		// Never kill the active backend's process when closing the dialog.
+		active := a.rt.ActiveBackend()
+		if active == nil || a.plugSidecar != active {
+			_ = a.plugSidecar.Close()
+		}
+		a.plugSidecar = nil
+	}
+	a.plugOpen.Set(false)
+}
+
+// activateBackend restarts sidecar for chosen backend name.
+// Skips restart when that plugin is already running (unless force).
+func (a *app) activateBackend(name string) {
+	a.activateBackendForce(name, false)
+}
+
+func (a *app) activateBackendForce(name string, force bool) {
+	ctx := context.Background()
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "local"
+	}
+
+	// Already running this backend — do not spawn a duplicate.
+	if !force && a.isPluginRunning(name) {
+		h := a.rt.Health(ctx)
+		if name == "local" || h.OK {
+			a.backendName.Set(name)
+			a.activePlug.Set(name)
+			_ = a.st.SetSetting(ctx, settingBackend, name)
+			if name == "local" {
+				a.setStatus("本地检索已在运行")
+			} else {
+				a.setStatus(name + " 已在运行")
+			}
+			return
+		}
+		// unhealthy → fall through and restart
+	}
+
+	a.backendName.Set(name)
+	a.activePlug.Set(name)
+	_ = a.st.SetSetting(ctx, settingBackend, name)
+
+	// close existing external sidecar
+	_ = a.rt.Close()
+	a.rt.SetActive(nil)
+
+	if name == "local" {
+		a.setStatus("使用本地检索")
+		return
+	}
+	path := findPluginBinary(a.pluginDir, name)
+	if path == "" {
+		a.setStatus("未找到插件: " + name + "（回退本地）")
+		a.activePlug.Set("local")
+		return
+	}
+	sc, err := search.StartSidecar(ctx, name, path, a.sidecarEnv(name))
+	if err != nil {
+		a.setStatus("启动失败: " + err.Error())
+		a.rt.SetActive(nil)
+		a.activePlug.Set("local")
+		return
+	}
+	a.rt.SetActive(sc)
+	a.activePlug.Set(name)
+	// reindex all
+	if ids, err := a.st.AllIDs(ctx); err == nil {
+		if docs, err := a.st.ItemDocs(ctx, ids); err == nil {
+			_ = a.rt.Index(ctx, toDocs(docs))
+		}
+	}
+	a.setStatus("已启动: " + name)
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -288,42 +518,6 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
-}
-
-// activateBackend restarts sidecar for chosen backend name.
-func (a *app) activateBackend(name string) {
-	ctx := context.Background()
-	name = strings.TrimSpace(name)
-	a.backendName.Set(name)
-	_ = a.st.SetSetting(ctx, settingBackend, name)
-
-	// close existing
-	_ = a.rt.Close()
-	a.rt.SetActive(nil)
-	// Router holds local; SetActive external
-	if name == "" || name == "local" {
-		a.setStatus("使用本地检索")
-		return
-	}
-	path := findPluginBinary(a.pluginDir, name)
-	if path == "" {
-		a.setStatus("未找到插件: " + name + "（回退本地）")
-		return
-	}
-	sc, err := search.StartSidecar(ctx, name, path, a.sidecarEnv(name))
-	if err != nil {
-		a.setStatus("启动失败: " + err.Error())
-		a.rt.SetActive(nil)
-		return
-	}
-	a.rt.SetActive(sc)
-	// reindex all
-	if ids, err := a.st.AllIDs(ctx); err == nil {
-		if docs, err := a.st.ItemDocs(ctx, ids); err == nil {
-			_ = a.rt.Index(ctx, toDocs(docs))
-		}
-	}
-	a.setStatus("已启用后端: " + name)
 }
 
 func fileExists(p string) bool {
@@ -398,25 +592,68 @@ func asBool(v any) bool {
 	return b
 }
 
-func (a *app) registerHotkey() {
-	hk := strings.TrimSpace(a.hotkey.Get())
-	if hk == "" {
+// registeredHotkey tracks the accelerator currently installed with the OS.
+var registeredHotkey string
+
+// applyHotkeyFromRecorder installs the shortcut currently held in hotkeyKS.
+func (a *app) applyHotkeyFromRecorder() {
+	ks := a.hotkeyKS.Get()
+	ctx := context.Background()
+	if ks.IsZero() {
+		a.hotkey.Set("")
+		if registeredHotkey != "" {
+			mygo.GlobalShortcut.Unregister(registeredHotkey)
+			registeredHotkey = ""
+		}
+		_ = a.st.SetSetting(ctx, settingHotkey, "")
+		a.setStatus("已清除全局快捷键")
 		return
 	}
-	mygo.GlobalShortcut.UnregisterAll()
-	err := mygo.GlobalShortcut.Register(hk, func() {
-		// show main window
-		if win := mainWindowRef(); win != nil {
-			win.Show()
-			win.Focus()
-		}
-	})
-	if err != nil {
-		a.setStatus("快捷键注册失败: " + err.Error())
-		log.Println("hotkey:", err)
-	} else {
-		a.setStatus("快捷键: " + hk)
+	// Accelerator() is the form mygo.GlobalShortcut.Register accepts.
+	acc := ks.Accelerator()
+	a.hotkey.Set(acc)
+	_ = a.st.SetSetting(ctx, settingHotkey, acc)
+	a.registerHotkey()
+}
+
+func (a *app) registerHotkey() {
+	hk := strings.TrimSpace(a.hotkey.Get())
+	if registeredHotkey != "" {
+		mygo.GlobalShortcut.Unregister(registeredHotkey)
+		registeredHotkey = ""
 	}
+	if hk == "" {
+		a.setStatus("未设置全局快捷键")
+		return
+	}
+	// Prefer accelerator form from ParseKeyShortcut when possible.
+	candidates := []string{hk}
+	if ks, err := ui.ParseKeyShortcut(hk); err == nil && !ks.IsZero() {
+		candidates = append([]string{ks.Accelerator()}, candidates...)
+	}
+	var lastErr error
+	for _, acc := range candidates {
+		err := mygo.GlobalShortcut.Register(acc, func() {
+			if win := mainWindowRef(); win != nil {
+				win.Show()
+				win.Focus()
+			}
+		})
+		if err == nil {
+			registeredHotkey = acc
+			a.hotkey.Set(acc)
+			a.setStatus("全局快捷键已生效: " + acc)
+			return
+		}
+		lastErr = err
+		mygo.GlobalShortcut.Unregister(acc)
+	}
+	msg := "快捷键注册失败"
+	if lastErr != nil {
+		msg += ": " + lastErr.Error()
+	}
+	a.setStatus(msg)
+	log.Println("hotkey:", lastErr)
 }
 
 // --- views ---
@@ -455,6 +692,37 @@ func (a *app) view() {
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 				ui.Button("取消").OnClick(func() { a.favOpen.Set(false) })
 				ui.PrimaryButton("保存收藏").OnClick(func() { a.saveFavorite() })
+			})
+		})
+	})
+
+	// Plugin settings dialog — fields declared by the plugin via RPC.
+	ui.Dialog(a.plugOpen, func(panel ui.Element) {
+		ui.Column().Style(s.Width(420), s.Padding(16), s.Gap(10)).Children(func() {
+			ui.Text(a.plugTitle).Style(s.FontWeight(s.Bold))
+			ui.Text(a.plugError).Style(s.TextColor(s.Palette.Danger))
+			ui.Dynamic(func() {
+				fields := a.plugFields.Get()
+				if len(fields) == 0 {
+					ui.Text("正在加载插件设置…").Style(muted)
+					return
+				}
+				for _, f := range fields {
+					f := f
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+						ui.Text(f.Label).Style(s.Width(140))
+						if f.Secret {
+							ui.TextInput(f.Value).Placeholder(f.Placeholder).Password(true).Style(s.Width(s.Fill))
+						} else {
+							ui.TextInput(f.Value).Placeholder(f.Placeholder).Style(s.Width(s.Fill))
+						}
+					})
+				}
+			})
+			ui.Text("配置保存在插件自己的 config 目录，由插件读写。").Style(muted)
+			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				ui.Button("取消").OnClick(func() { a.closePluginSettings() })
+				ui.PrimaryButton("保存").OnClick(func() { a.savePluginSettings() })
 			})
 		})
 	})
@@ -543,64 +811,96 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 }
 
 func (a *app) settingsView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(12)).Children(func() {
-		ui.Text("通用").Style(s.FontWeight(s.Bold))
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("全局快捷键").Style(s.Width(120))
-			ui.TextInput(a.hotkey).Style(s.Width(s.Fill))
-		})
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("历史上限").Style(s.Width(120))
-			ui.TextInput(a.limitStr).Style(s.Width(120))
-		})
+	// Outer fills the tab area; inner ScrollView allows vertical scrolling
+	// when the window is too short to show every control.
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+		ui.ScrollView().Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.Padding(16),
+			s.Gap(12),
+		).Children(func() {
+			ui.Text("通用").Style(s.FontWeight(s.Bold))
 
-		ui.Text("检索后端").Style(s.FontWeight(s.Bold))
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("当前").Style(s.Width(120))
-			ui.Text(a.backendName).Style(s.Width(s.Fill))
-		})
-		ui.Row().Style(s.Gap(6)).Children(func() {
-			ui.Button("本地 FTS").OnClick(func() { a.activateBackend("local") })
-			ui.Button("meilisearch").OnClick(func() { a.activateBackend("meilisearch") })
-			ui.Button("elasticsearch").OnClick(func() { a.activateBackend("elasticsearch") })
-			ui.Button("redis").OnClick(func() { a.activateBackend("redis") })
-			ui.Button("memcached").OnClick(func() { a.activateBackend("memcached") })
-			ui.Button("mock").OnClick(func() { a.activateBackend("mock") })
-		})
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("Meilisearch URL").Style(s.Width(120))
-			ui.TextInput(a.meiliURL).Placeholder("http://127.0.0.1:7700").Style(s.Width(s.Fill))
-		})
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("ES URL").Style(s.Width(120))
-			ui.TextInput(a.esURL).Placeholder("http://127.0.0.1:9200").Style(s.Width(s.Fill))
-		})
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("Redis").Style(s.Width(120))
-			ui.TextInput(a.redisAddr).Placeholder("127.0.0.1:6379").Style(s.Width(s.Fill))
-		})
-		ui.Row().Style(rowSt).Children(func() {
-			ui.Text("Memcached").Style(s.Width(120))
-			ui.TextInput(a.memAddr).Placeholder("127.0.0.1:11211").Style(s.Width(s.Fill))
-		})
+			// Stack label above control so the recorder cannot overflow the row.
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.Text("全局快捷键").Style(muted)
+				ui.ShortcutRecorder(a.hotkeyKS).
+					Label("全局快捷键").
+					Placeholder("点击录制快捷键").
+					OnRecording(func(recording bool) {
+						if recording {
+							if registeredHotkey != "" {
+								mygo.GlobalShortcut.Unregister(registeredHotkey)
+								registeredHotkey = ""
+							}
+							a.setStatus("请按下快捷键组合…（Esc 取消，Backspace 清除）")
+						} else {
+							a.applyHotkeyFromRecorder()
+						}
+					}).
+					Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
+			})
 
-		ui.Text("说明").Style(s.FontWeight(s.Bold))
-		ui.Text("· Meilisearch/Elasticsearch：全文检索 sidecar").Style(muted)
-		ui.Text("· Redis：热点查询缓存 sidecar").Style(muted)
-		ui.Text("· Memcached：仅查询结果 KV 缓存，不承担全文索引").Style(muted)
-		ui.Text("· AI 整理历史：v1 不含，后续版本提供").Style(muted)
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.Text("历史上限").Style(muted)
+				ui.TextInput(a.limitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
+			})
 
-		ui.Row().Style(s.Gap(8)).Children(func() {
-			ui.PrimaryButton("保存设置").OnClick(func() { a.applySettings() })
-			ui.Button("测试连接").OnClick(func() {
-				// restart with current form values so URLs are applied, then health-check
-				a.activateBackend(strings.TrimSpace(a.backendName.Get()))
-				h := a.rt.Health(context.Background())
-				if h.OK {
-					a.setStatus("连接正常: " + a.backendName.Get())
-				} else {
-					a.setStatus("连接失败: " + h.Detail)
-				}
+			ui.Text("检索后端").Style(s.FontWeight(s.Bold))
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Text("当前").Style(s.Width(80))
+				ui.Text(a.backendName).Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
+			})
+			ui.Text("连接参数在各插件自己的设置弹框中配置").Style(muted)
+
+			pluginRow := func(label, name string) {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
+					ui.Text(label).Style(s.Width(120), s.MaxWidth(s.Fill))
+					ui.Dynamic(func() {
+						running := a.activePlug.Get() == name
+						if running {
+							ui.Badge("已启动").Style(s.TextColor(s.Palette.Success))
+							if name == "local" {
+								ui.Button("使用中").Disabled(true).Style(s.Width(72))
+							} else {
+								ui.Button("重启").Style(s.Width(72)).OnClick(func() {
+									a.activateBackendForce(name, true)
+								})
+							}
+						} else {
+							ui.Button("启用").Style(s.Width(72)).OnClick(func() {
+								a.activateBackend(name)
+							})
+						}
+						ui.Button("设置…").Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
+					})
+				})
+			}
+			pluginRow("本地 FTS", "local")
+			pluginRow("Meilisearch", "meilisearch")
+			pluginRow("Elasticsearch", "elasticsearch")
+			pluginRow("Redis 缓存", "redis")
+			pluginRow("Memcached", "memcached")
+			pluginRow("Mock（测试）", "mock")
+
+			ui.Text("说明").Style(s.FontWeight(s.Bold))
+			ui.Text("· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）").Style(muted)
+			ui.Text("· Meilisearch/Elasticsearch：全文检索").Style(muted)
+			ui.Text("· Redis/Memcached：仅缓存，全文仍走本地").Style(muted)
+			ui.Text("· AI 整理历史：v1 不含，后续版本提供").Style(muted)
+
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+				ui.PrimaryButton("保存通用设置").OnClick(func() { a.applySettings() })
+				ui.Button("测试当前连接").OnClick(func() {
+					a.activateBackend(strings.TrimSpace(a.backendName.Get()))
+					h := a.rt.Health(context.Background())
+					if h.OK {
+						a.setStatus("连接正常: " + a.backendName.Get())
+					} else {
+						a.setStatus("连接失败: " + h.Detail)
+					}
+				})
 			})
 		})
 	})
@@ -614,10 +914,38 @@ func mustRead(p string) []byte {
 // --- boot ---
 
 var (
-	mainWin *mygo.Window
+	mainWin         *mygo.Window
+	closeApproved   atomic.Bool
+	closeDialogOpen atomic.Bool
+	trayInst       *mygo.Tray
+
+	trayClickMu    sync.Mutex
+	trayClickTimer *time.Timer
 )
 
 func mainWindowRef() *mygo.Window { return mainWin }
+
+// handleTrayClick implements single-click menu / double-click open on the tray icon.
+func handleTrayClick() {
+	trayClickMu.Lock()
+	defer trayClickMu.Unlock()
+	if trayClickTimer != nil {
+		// Second click within the window → open the app.
+		trayClickTimer.Stop()
+		trayClickTimer = nil
+		showMain()
+		return
+	}
+	// First click: wait briefly; if no second click, show the tray menu.
+	trayClickTimer = time.AfterFunc(350*time.Millisecond, func() {
+		trayClickMu.Lock()
+		trayClickTimer = nil
+		trayClickMu.Unlock()
+		if trayInst != nil {
+			trayInst.PopUpMenu()
+		}
+	})
+}
 
 func main() {
 	dataDir := userDataDir()
@@ -686,7 +1014,7 @@ func main() {
 		icon := trayPNG()
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    icon,
-			ToolTip: "BeetClip",
+			ToolTip: "BeetClip（双击打开）",
 			Menu: mygo.NewMenu([]*mygo.MenuItem{
 				{Label: "打开 BeetClip", Click: func(*mygo.MenuItem, *mygo.Window) { showMain() }},
 				{Label: "暂停捕获", Click: func(*mygo.MenuItem, *mygo.Window) {
@@ -709,8 +1037,17 @@ func main() {
 		})
 		if err != nil {
 			log.Println("tray:", err)
+		} else {
+			trayInst = tray
+			// Left click: single → menu, double → open window.
+			tray.OnClick(func() { handleTrayClick() })
+			// Right click: always show menu immediately.
+			tray.OnRightClick(func() {
+				if trayInst != nil {
+					trayInst.PopUpMenu()
+				}
+			})
 		}
-		_ = tray
 
 		mainWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "BeetClip",
@@ -721,6 +1058,46 @@ func main() {
 			StateKey:  "main",
 			Content:   ui.View(a.view),
 		})
+
+		// Close button: ask tray vs quit (unless already approved to exit).
+		mainWin.OnClose(func(e *mygo.CloseEvent) {
+			if closeApproved.Load() {
+				return
+			}
+			e.PreventDefault()
+			if closeDialogOpen.Swap(true) {
+				return
+			}
+			win := mainWin
+			go func() {
+				defer closeDialogOpen.Store(false)
+				res, err := mygo.Dialog.Message(mygo.MessageOptions{
+					Parent:        win,
+					Type:          mygo.MessageQuestion,
+					Title:         "BeetClip",
+					Message:       "要如何关闭窗口？",
+					Detail:        "「最小化到托盘」继续在后台记录剪贴板；「退出程序」将完全结束应用。",
+					Buttons:       []string{"最小化到托盘", "退出程序", "取消"},
+					DefaultButton: 0,
+					CancelButton:  2,
+				})
+				if err != nil {
+					return
+				}
+				switch res.Button {
+				case 0:
+					win.Hide()
+					if a != nil {
+						a.setStatus("已最小化到托盘")
+					}
+				case 1:
+					closeApproved.Store(true)
+					mygo.App.Quit()
+				default:
+				}
+			}()
+		})
+
 		mainWin.Show()
 
 		watcher.Start()

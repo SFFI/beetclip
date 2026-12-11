@@ -97,6 +97,20 @@ func (r *Router) ActiveName() string {
 	return r.local.Name()
 }
 
+// ActiveBackend returns the external backend, or nil when using local FTS.
+func (r *Router) ActiveBackend() Backend {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.active
+}
+
+// IsActive reports whether the named external backend is currently installed.
+func (r *Router) IsActive(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.active != nil && r.active.Name() == name
+}
+
 // LastError returns last external failure, if any.
 func (r *Router) LastError() string {
 	r.mu.RLock()

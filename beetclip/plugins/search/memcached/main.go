@@ -1,7 +1,6 @@
 // Command memcached is a BeetClip sidecar using Memcached strictly as a
-// query-result / item cache (KV). It does NOT provide full-text indexing;
-// the primary search path remains local SQLite FTS or another backend.
-// Env: MEMCACHED_ADDR (127.0.0.1:11211).
+// query-result / item cache (KV). It does NOT provide full-text indexing.
+// Settings live in the plugin's own config file.
 package main
 
 import (
@@ -13,7 +12,29 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/beetclip/beetclip/plugins/search/settings"
 )
+
+const pluginName = "memcached"
+
+func schema() settings.Schema {
+	return settings.Schema{
+		Title: "Memcached 缓存设置",
+		Fields: []settings.Field{
+			{Key: "addr", Label: "地址", Type: "text", Placeholder: "127.0.0.1:11211", Default: "127.0.0.1:11211"},
+		},
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
 
 type Doc struct {
 	ID         string   `json:"id"`
@@ -134,10 +155,11 @@ func readFull(r *bufio.Reader, buf []byte) (int, error) {
 }
 
 func main() {
-	addr := os.Getenv("MEMCACHED_ADDR")
-	if addr == "" {
-		addr = "127.0.0.1:11211"
+	vals, _ := settings.Load(pluginName, schema())
+	if v := os.Getenv("MEMCACHED_ADDR"); v != "" {
+		vals["addr"] = v
 	}
+	addr := firstNonEmpty(vals["addr"], "127.0.0.1:11211")
 	mc := &memcached{addr: addr}
 	mem := map[string]Doc{} // fallback if memcached down
 
@@ -157,6 +179,31 @@ func main() {
 			continue
 		}
 		switch req.Method {
+		case "SettingsSchema":
+			respond(response{ID: req.ID, Result: schema()})
+		case "GetSettings":
+			v, err := settings.Load(pluginName, schema())
+			if err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: v})
+		case "SetSettings":
+			raw, _ := json.Marshal(req.Params["values"])
+			var values map[string]string
+			_ = json.Unmarshal(raw, &values)
+			if err := settings.Save(pluginName, values); err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			mc.mu.Lock()
+			if mc.conn != nil {
+				mc.conn.Close()
+				mc.conn = nil
+			}
+			mc.addr = firstNonEmpty(values["addr"], "127.0.0.1:11211")
+			mc.mu.Unlock()
+			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			err := mc.set("beetclip:ping", "1", 10)
 			ok := err == nil

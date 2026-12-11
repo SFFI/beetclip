@@ -1,5 +1,5 @@
 // Command elasticsearch is a BeetClip sidecar bridging to Elasticsearch REST API.
-// Env: ES_URL (default http://127.0.0.1:9200), ES_API_KEY optional.
+// Settings live in the plugin's own config file.
 package main
 
 import (
@@ -14,9 +14,31 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/beetclip/beetclip/plugins/search/settings"
 )
 
 const indexName = "beetclip"
+const pluginName = "elasticsearch"
+
+func schema() settings.Schema {
+	return settings.Schema{
+		Title: "Elasticsearch 设置",
+		Fields: []settings.Field{
+			{Key: "url", Label: "服务地址", Type: "url", Placeholder: "http://127.0.0.1:9200", Default: "http://127.0.0.1:9200"},
+			{Key: "api_key", Label: "API Key", Type: "password", Secret: true, Placeholder: "可选"},
+		},
+	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
 
 type Doc struct {
 	ID         string   `json:"id"`
@@ -99,11 +121,18 @@ func (c *client) ensure() error {
 }
 
 func main() {
-	base := os.Getenv("ES_URL")
-	if base == "" {
-		base = "http://127.0.0.1:9200"
+	vals, _ := settings.Load(pluginName, schema())
+	if v := os.Getenv("ES_URL"); v != "" {
+		vals["url"] = v
 	}
-	c := &client{base: base, key: os.Getenv("ES_API_KEY"), http: &http.Client{Timeout: 5 * time.Second}}
+	if v := os.Getenv("ES_API_KEY"); v != "" {
+		vals["api_key"] = v
+	}
+	c := &client{
+		base: firstNonEmpty(vals["url"], "http://127.0.0.1:9200"),
+		key:  vals["api_key"],
+		http: &http.Client{Timeout: 5 * time.Second},
+	}
 
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
@@ -121,6 +150,29 @@ func main() {
 			continue
 		}
 		switch req.Method {
+		case "SettingsSchema":
+			respond(response{ID: req.ID, Result: schema()})
+		case "GetSettings":
+			v, err := settings.Load(pluginName, schema())
+			if err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: v})
+		case "SetSettings":
+			raw, _ := json.Marshal(req.Params["values"])
+			var values map[string]string
+			_ = json.Unmarshal(raw, &values)
+			if err := settings.Save(pluginName, values); err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			c.mu.Lock()
+			c.base = firstNonEmpty(values["url"], "http://127.0.0.1:9200")
+			c.key = values["api_key"]
+			c.ready = false
+			c.mu.Unlock()
+			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			_, err := c.do(http.MethodGet, "/_cluster/health", nil)
 			respond(response{ID: req.ID, Result: map[string]any{

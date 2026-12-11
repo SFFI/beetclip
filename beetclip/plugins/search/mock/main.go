@@ -1,6 +1,5 @@
-// Command meilisearch is a BeetClip search sidecar speaking JSON-line RPC on stdio.
-// It keeps an in-memory inverted index (substring) and can later bridge to a real
-// Meilisearch HTTP API when configured via BEETCLIP_MEILI_URL.
+// Command mock is a BeetClip search sidecar speaking JSON-line RPC on stdio.
+// It keeps an in-memory inverted index for protocol tests.
 package main
 
 import (
@@ -11,7 +10,20 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/beetclip/beetclip/plugins/search/settings"
 )
+
+const pluginName = "mock"
+
+func schema() settings.Schema {
+	return settings.Schema{
+		Title: "Mock 插件设置",
+		Fields: []settings.Field{
+			{Key: "note", Label: "备注", Type: "text", Placeholder: "仅用于验证设置弹框", Default: ""},
+		},
+	}
+}
 
 type Doc struct {
 	ID         string   `json:"id"`
@@ -134,6 +146,24 @@ func main() {
 			continue
 		}
 		switch req.Method {
+		case "SettingsSchema":
+			respond(response{ID: req.ID, Result: schema()})
+		case "GetSettings":
+			v, err := settings.Load(pluginName, schema())
+			if err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: v})
+		case "SetSettings":
+			raw, _ := json.Marshal(req.Params["values"])
+			var values map[string]string
+			_ = json.Unmarshal(raw, &values)
+			if err := settings.Save(pluginName, values); err != nil {
+				respond(response{ID: req.ID, Error: err.Error()})
+				continue
+			}
+			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			respond(response{ID: req.ID, Result: map[string]any{
 				"ok": true, "version": "beetclip-mock-1", "latency_ms": 0,
