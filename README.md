@@ -6,7 +6,7 @@
 
 - **平台**：Windows（主要开发与验证环境）；MyGo 理论上也支持 macOS / Linux  
 - **语言 / 框架**：Go + MyGo 原生 UI（无 cgo、无 Electron）  
-- **许可证**：以仓库内声明为准  
+- **许可证**：[MIT](LICENSE) — 使用、修改、分发时须**保留**文件中的版权声明与许可文本（署名）  
 
 ---
 
@@ -215,4 +215,10 @@ docker run -d -p 7700:7700 --name meili getmeili/meilisearch:v1.11
 
 ## 许可证
 
-请以仓库中 LICENSE 文件为准；若尚未添加，在发布前补充开源许可证。
+本项目采用 **MIT License**，全文见 [LICENSE](LICENSE)。
+
+**署名要求（必须保留）：** 任何副本或实质性部分都必须保留  
+`Copyright (c) 2026 BeetClip contributors`  
+以及完整的 MIT 许可声明（见 LICENSE 文件）。再分发、闭源集成或商用时同样适用。
+
+第三方组件（如 MyGo、Meilisearch 客户端逻辑所依赖的生态等）请遵循其各自许可证。
