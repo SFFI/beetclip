@@ -74,22 +74,29 @@
 
 ## 编译
 
-在仓库根目录：
+在 `beetclip/` 下使用自带脚本（`-trimpath` + `-s -w`，Windows 无控制台）：
 
 ```powershell
 cd beetclip
-
-# 主程序（Windows 无控制台窗口）
-go build -ldflags="-H=windowsgui" -o build\beetclip.exe .
-
-# 检索插件 sidecar
-$pkgs = @("mock","meilisearch","elasticsearch","redis","memcached")
-foreach ($p in $pkgs) {
-  go build -ldflags="-H=windowsgui" -o "plugins\bin\$p.exe" "./plugins/search/$p"
-}
-New-Item -ItemType Directory -Force -Path build\plugins\bin | Out-Null
-Copy-Item plugins\bin\*.exe build\plugins\bin\ -Force
+.\build.ps1          # 产出 build\beetclip.exe 与 build\plugins\bin\*.exe
+.\build.ps1 -Clean   # 先清空再编
 ```
+
+等价手动命令：
+
+```powershell
+cd beetclip
+$ld = "-H=windowsgui -s -w"
+go build -trimpath -ldflags=$ld -o build\beetclip.exe .
+foreach ($p in @("mock","meilisearch","elasticsearch","redis","memcached")) {
+  go build -trimpath -ldflags=$ld -o "plugins\bin\$p.exe" "./plugins/search/$p"
+}
+```
+
+说明：
+- **`-s -w`**：去掉符号表与 DWARF，体积约可减 25–30%（主程序约 21MB → 15MB 量级）
+- **`-trimpath`**：路径可复现、略减体积
+- **`-H=windowsgui`**：Windows 下不弹控制台
 
 或使用 MyGo 官方打包（安装包等）：
 
