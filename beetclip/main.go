@@ -1214,6 +1214,12 @@ func main() {
 	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
 		showMain()
 	})
+	// Any quit path (tray, RoleQuit, OS) must not be cancelled by window OnClose.
+	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		if !e.SessionEnding {
+			closeApproved.Store(true)
+		}
+	})
 
 	// Prefer locale JSON on disk over the embedded catalog (hot-reloadable).
 	if exe, err := os.Executable(); err == nil {
@@ -1311,7 +1317,14 @@ func main() {
 					}
 				}},
 				mygo.Separator(),
-				{Role: mygo.RoleQuit},
+				{
+					Label: locales.QuitApp(),
+					Click: func(*mygo.MenuItem, *mygo.Window) {
+						// Bypass window OnClose ask/tray logic for explicit quit.
+						closeApproved.Store(true)
+						mygo.App.Quit()
+					},
+				},
 			}),
 		})
 		if err != nil {
