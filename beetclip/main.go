@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"log"
 	"os"
 	"path/filepath"
@@ -13,6 +16,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	xdraw "golang.org/x/image/draw"
 
 	"github.com/beetclip/beetclip/internal/capture"
 	"github.com/beetclip/beetclip/internal/dynlang"
@@ -677,6 +682,8 @@ var (
 )
 
 func (a *app) view() {
+	// Fixed chrome on top; tab body is a single shrinking region so
+	// ScrollViews are clipped to the window and can scroll to the last row.
 	ui.Column().Style(pageStyle).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 			ui.Text("BeetClip").Style(titleSt)
@@ -685,9 +692,19 @@ func (a *app) view() {
 
 		ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
 
-		ui.Show(func() bool { return a.tab.Get() == 0 }, func() { a.historyView() })
-		ui.Show(func() bool { return a.tab.Get() == 1 }, func() { a.favoritesView() })
-		ui.Show(func() bool { return a.tab.Get() == 2 }, func() { a.settingsView() })
+		// Remaining height only — must shrink, not expand to content.
+		ui.Column().Style(
+			s.Width(s.Fill),
+			s.Height(s.Fill),
+			s.MinHeight(0),
+			s.Shrink(1),
+			s.Grow(1),
+			s.Gap(0),
+		).Children(func() {
+			ui.Show(func() bool { return a.tab.Get() == 0 }, func() { a.historyView() })
+			ui.Show(func() bool { return a.tab.Get() == 1 }, func() { a.favoritesView() })
+			ui.Show(func() bool { return a.tab.Get() == 2 }, func() { a.settingsView() })
+		})
 	})
 
 	// Favorite dialog
@@ -739,14 +756,14 @@ func (a *app) view() {
 }
 
 func (a *app) historyView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			ui.TextInput(a.query).Placeholder(locales.SearchHistory()).Style(s.Width(s.Fill)).OnChange(func() { a.refresh() })
 			ui.Button(locales.Refresh()).OnClick(func() { a.refresh() })
 			ui.Button(locales.ClearNonFav()).OnClick(func() { a.clearNonFav() })
 		})
 
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
@@ -762,9 +779,9 @@ func (a *app) historyView() {
 }
 
 func (a *app) favoritesView() {
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 		ui.Text(locales.FavoritesHint()).Style(muted)
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {
@@ -823,11 +840,12 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 func (a *app) settingsView() {
 	// ScrollView must be the only height-constrained scroller; padding lives on
 	// the inner column so the last row can scroll fully into view.
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(0)).Children(func() {
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
 			s.MinHeight(0),
+			s.Shrink(1),
 		).Children(func() {
 			ui.Column().Style(
 				s.Width(s.Fill),
@@ -1251,7 +1269,31 @@ func firstExistingDir(paths ...string) string {
 	return "."
 }
 
-//go:embed tray.png
-var trayIcon []byte
+//go:embed resources/icon.png
+var appIconPNG []byte
 
-func trayPNG() []byte { return trayIcon }
+var trayIconOnce sync.Once
+var trayIconBytes []byte
+
+// trayPNG returns the taskbar/exe artwork, downscaled to 32×32 for the tray
+// so the notification-area icon matches the taskbar image.
+func trayPNG() []byte {
+	trayIconOnce.Do(func() {
+		trayIconBytes = scalePNG(appIconPNG, 32, 32)
+	})
+	return trayIconBytes
+}
+
+func scalePNG(src []byte, w, h int) []byte {
+	img, err := png.Decode(bytes.NewReader(src))
+	if err != nil {
+		return src
+	}
+	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	xdraw.ApproxBiLinear.Scale(dst, dst.Bounds(), img, img.Bounds(), xdraw.Src, nil)
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, dst); err != nil {
+		return src
+	}
+	return buf.Bytes()
+}
