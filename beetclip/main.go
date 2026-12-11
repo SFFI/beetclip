@@ -31,15 +31,23 @@ import (
 )
 
 const (
-	settingHotkey   = "hotkey"
-	settingLimit    = "history_limit"
-	settingBackend  = "search_backend"
-	settingMeiliURL = "meili_url"
-	settingMeiliKey = "meili_key"
-	settingESURL    = "es_url"
-	settingESKey    = "es_api_key"
-	settingRedis    = "redis_addr"
-	settingMemcache = "memcached_addr"
+	settingHotkey     = "hotkey"
+	settingLimit      = "history_limit"
+	settingBackend    = "search_backend"
+	settingMeiliURL   = "meili_url"
+	settingMeiliKey   = "meili_key"
+	settingESURL      = "es_url"
+	settingESKey      = "es_api_key"
+	settingRedis      = "redis_addr"
+	settingMemcache   = "memcached_addr"
+	settingCloseAction = "close_action"
+)
+
+// Close-button actions.
+const (
+	closeAsk  = "ask"  // dialog: tray / quit / cancel
+	closeTray = "tray" // always minimize to tray
+	closeQuit = "quit" // always quit app
 )
 
 // app is the root UI state.
@@ -60,6 +68,7 @@ type app struct {
 	backendName *ui.Signal[string]
 	activePlug  *ui.Signal[string] // "local" or plugin name currently running
 	limitStr    *ui.Signal[string]
+	closeAction *ui.Signal[string] // ask | tray | quit
 
 	// favorite editor
 	favOpen      *ui.Signal[bool]
@@ -118,6 +127,12 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		limit = "500"
 	}
 	backend, _ := st.GetSetting(ctx, settingBackend)
+	closeAct, _ := st.GetSetting(ctx, settingCloseAction)
+	switch closeAct {
+	case closeTray, closeQuit, closeAsk:
+	default:
+		closeAct = closeAsk
+	}
 
 	var ks ui.KeyShortcut
 	if parsed, err := ui.ParseKeyShortcut(hk); err == nil {
@@ -142,6 +157,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		backendName:  ui.NewSignal(backend),
 		activePlug:   ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:     ui.NewSignal(limit),
+		closeAction:  ui.NewSignal(closeAct),
 		favOpen:      ui.NewSignal(false),
 		favItemID:    ui.NewSignal(""),
 		favNote:      ui.NewSignal(""),
@@ -293,6 +309,11 @@ func (a *app) applySettings() {
 	}
 	backend := strings.TrimSpace(a.backendName.Get())
 	_ = a.st.SetSetting(ctx, settingBackend, backend)
+	ca := strings.TrimSpace(a.closeAction.Get())
+	if ca != closeAsk && ca != closeTray && ca != closeQuit {
+		ca = closeAsk
+	}
+	_ = a.st.SetSetting(ctx, settingCloseAction, ca)
 	a.setStatus(locales.SettingsSaved())
 	a.registerHotkey()
 	a.activateBackend(backend)
@@ -904,6 +925,29 @@ func (a *app) settingsView() {
 					ui.TextInput(a.limitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
 				})
 
+				// Close-button behavior: ask | tray | quit
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.CloseAction()).Style(muted)
+					ui.Dynamic(func() {
+						cur := a.closeAction.Get()
+						opt := func(label, mode string) {
+							isOn := cur == mode
+							btn := ui.Button(label).Style(s.MinWidth(120))
+							if isOn {
+								btn = btn.Style(s.MinWidth(120), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
+							}
+							btn.OnClick(func() {
+								a.closeAction.Set(mode)
+							})
+						}
+						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+							opt(locales.CloseAsk(), closeAsk)
+							opt(locales.CloseTray(), closeTray)
+							opt(locales.CloseQuit(), closeQuit)
+						})
+					})
+				})
+
 				ui.Text(locales.SearchBackend()).Style(s.FontWeight(s.Bold))
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(locales.Current()).Style(s.Width(80))
@@ -1174,43 +1218,63 @@ func main() {
 			Content:   ui.View(a.view),
 		})
 
-		// Close button: ask tray vs quit (unless already approved to exit).
+		// Close button behavior is configurable: ask / tray / quit.
 		mainWin.OnClose(func(e *mygo.CloseEvent) {
 			if closeApproved.Load() {
 				return
 			}
-			e.PreventDefault()
-			if closeDialogOpen.Swap(true) {
-				return
+			mode := closeAsk
+			if a != nil && a.closeAction != nil {
+				mode = a.closeAction.Get()
 			}
-			win := mainWin
-			go func() {
-				defer closeDialogOpen.Store(false)
-				res, err := mygo.Dialog.Message(mygo.MessageOptions{
-					Parent:        win,
-					Type:          mygo.MessageQuestion,
-					Title:         "BeetClip",
-					Message:       locales.CloseDialogTitle(),
-					Detail:        locales.CloseDialogDetail(),
-					Buttons:       []string{locales.MinimizeToTray(), locales.QuitApp(), locales.Cancel()},
-					DefaultButton: 0,
-					CancelButton:  2,
-				})
-				if err != nil {
+			switch mode {
+			case closeTray:
+				e.PreventDefault()
+				mainWin.Hide()
+				if a != nil {
+					a.setStatus(locales.MinimizedToTray())
+				}
+				return
+			case closeQuit:
+				// Allow this close, then quit so tray/sidecars shut down.
+				closeApproved.Store(true)
+				e.PreventDefault()
+				mygo.App.Quit()
+				return
+			default: // ask
+				e.PreventDefault()
+				if closeDialogOpen.Swap(true) {
 					return
 				}
-				switch res.Button {
-				case 0:
-					win.Hide()
-					if a != nil {
-						a.setStatus(locales.MinimizedToTray())
+				win := mainWin
+				go func() {
+					defer closeDialogOpen.Store(false)
+					res, err := mygo.Dialog.Message(mygo.MessageOptions{
+						Parent:        win,
+						Type:          mygo.MessageQuestion,
+						Title:         "BeetClip",
+						Message:       locales.CloseDialogTitle(),
+						Detail:        locales.CloseDialogDetail(),
+						Buttons:       []string{locales.MinimizeToTray(), locales.QuitApp(), locales.Cancel()},
+						DefaultButton: 0,
+						CancelButton:  2,
+					})
+					if err != nil {
+						return
 					}
-				case 1:
-					closeApproved.Store(true)
-					mygo.App.Quit()
-				default:
-				}
-			}()
+					switch res.Button {
+					case 0:
+						win.Hide()
+						if a != nil {
+							a.setStatus(locales.MinimizedToTray())
+						}
+					case 1:
+						closeApproved.Store(true)
+						mygo.App.Quit()
+					default:
+					}
+				}()
+			}
 		})
 
 		mainWin.Show()

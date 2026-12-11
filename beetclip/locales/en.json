@@ -145,6 +145,10 @@
     }
   },
   "language": "Language",
+  "closeAction": "Close button",
+  "closeAsk": "Ask",
+  "closeTray": "Minimize to tray",
+  "closeQuit": "Quit",
   "reloadLanguages": "Reload language files",
   "langDir": "Language folder: {path}",
   "@langDir": {

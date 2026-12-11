@@ -145,6 +145,10 @@
     }
   },
   "language": "界面语言",
+  "closeAction": "关闭按钮",
+  "closeAsk": "询问",
+  "closeTray": "最小化到托盘",
+  "closeQuit": "退出程序",
   "reloadLanguages": "重新加载语言文件",
   "langDir": "语言目录: {path}",
   "@langDir": {

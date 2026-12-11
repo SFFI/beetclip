@@ -994,6 +994,54 @@ func (msgs Messages) Language() string {
 	return Catalog.Format(msgs.locale, "language", nil)
 }
 
+// CloseAction says "关闭按钮"
+// in the language the app shows.
+func CloseAction() string {
+	return i18n.Say(func(l string) string { return In(l).CloseAction() })
+}
+
+// CloseAction says "关闭按钮"
+// in the language of msgs.
+func (msgs Messages) CloseAction() string {
+	return Catalog.Format(msgs.locale, "closeAction", nil)
+}
+
+// CloseAsk says "询问"
+// in the language the app shows.
+func CloseAsk() string {
+	return i18n.Say(func(l string) string { return In(l).CloseAsk() })
+}
+
+// CloseAsk says "询问"
+// in the language of msgs.
+func (msgs Messages) CloseAsk() string {
+	return Catalog.Format(msgs.locale, "closeAsk", nil)
+}
+
+// CloseTray says "最小化到托盘"
+// in the language the app shows.
+func CloseTray() string {
+	return i18n.Say(func(l string) string { return In(l).CloseTray() })
+}
+
+// CloseTray says "最小化到托盘"
+// in the language of msgs.
+func (msgs Messages) CloseTray() string {
+	return Catalog.Format(msgs.locale, "closeTray", nil)
+}
+
+// CloseQuit says "退出程序"
+// in the language the app shows.
+func CloseQuit() string {
+	return i18n.Say(func(l string) string { return In(l).CloseQuit() })
+}
+
+// CloseQuit says "退出程序"
+// in the language of msgs.
+func (msgs Messages) CloseQuit() string {
+	return Catalog.Format(msgs.locale, "closeQuit", nil)
+}
+
 // ReloadLanguages says "重新加载语言文件"
 // in the language the app shows.
 func ReloadLanguages() string {

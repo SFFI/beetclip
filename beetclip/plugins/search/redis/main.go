@@ -4,6 +4,8 @@ package main
 
 import (
 	"bufio"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -22,10 +24,25 @@ func schema() settings.Schema {
 	return settings.Schema{
 		Title: "Redis 缓存设置",
 		Fields: []settings.Field{
+			// 连接
 			{Key: "addr", Label: "地址", Type: "text", Placeholder: "127.0.0.1:6379", Default: "127.0.0.1:6379"},
-			{Key: "username", Label: "用户名", Type: "text", Placeholder: "ACL 用户名，可留空（传统 requirepass）", Default: ""},
+			{Key: "username", Label: "用户名", Type: "text", Placeholder: "ACL 用户名，可留空", Default: ""},
 			{Key: "password", Label: "密码", Type: "password", Secret: true, Placeholder: "可留空", Default: ""},
 			{Key: "db", Label: "数据库编号", Type: "number", Placeholder: "0", Default: "0"},
+			// 超时（毫秒）
+			{Key: "dial_timeout_ms", Label: "连接超时(ms)", Type: "number", Placeholder: "2000", Default: "2000"},
+			{Key: "read_timeout_ms", Label: "读超时(ms)", Type: "number", Placeholder: "3000", Default: "3000"},
+			{Key: "write_timeout_ms", Label: "写超时(ms)", Type: "number", Placeholder: "3000", Default: "3000"},
+			// TLS
+			{Key: "tls", Label: "启用 TLS", Type: "text", Placeholder: "true / false", Default: "false"},
+			{Key: "tls_skip_verify", Label: "TLS 跳过证书校验", Type: "text", Placeholder: "true / false（仅测试）", Default: "false"},
+			{Key: "tls_server_name", Label: "TLS ServerName", Type: "text", Placeholder: "默认取地址主机名，可留空", Default: ""},
+			{Key: "tls_ca_file", Label: "TLS CA 文件路径", Type: "text", Placeholder: "可选，自签 CA 的 pem 路径", Default: ""},
+			// 行为
+			{Key: "key_prefix", Label: "键前缀", Type: "text", Placeholder: "beetclip:", Default: "beetclip:"},
+			{Key: "cache_enabled", Label: "启用缓存写入", Type: "text", Placeholder: "true / false", Default: "true"},
+			{Key: "cache_ttl_sec", Label: "缓存 TTL(秒)", Type: "number", Placeholder: "0=不过期", Default: "0"},
+			{Key: "max_retries", Label: "失败重试次数", Type: "number", Placeholder: "1", Default: "1"},
 		},
 	}
 }
@@ -37,6 +54,32 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+func parseBool(s string, def bool) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	switch t {
+	case "":
+		return def
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return def
+	}
+}
+
+func parseInt(s string, def int) int {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return def
+	}
+	n, err := strconv.Atoi(t)
+	if err != nil {
+		return def
+	}
+	return n
 }
 
 type Doc struct {
@@ -62,10 +105,21 @@ type response struct {
 }
 
 type redisConfig struct {
-	addr     string
-	username string
-	password string
-	db       int
+	addr           string
+	username       string
+	password       string
+	db             int
+	dialTimeout    time.Duration
+	readTimeout    time.Duration
+	writeTimeout   time.Duration
+	tls            bool
+	tlsSkipVerify  bool
+	tlsServerName  string
+	tlsCAFile      string
+	keyPrefix      string
+	cacheEnabled   bool
+	cacheTTL       time.Duration
+	maxRetries     int
 }
 
 type redisClient struct {
@@ -76,19 +130,34 @@ type redisClient struct {
 }
 
 func configFromValues(vals map[string]string) redisConfig {
-	cfg := redisConfig{
-		addr:     firstNonEmpty(vals["addr"], "127.0.0.1:6379"),
-		username: strings.TrimSpace(vals["username"]),
-		password: vals["password"], // allow spaces in password; only trim key presence
+	prefix := firstNonEmpty(vals["key_prefix"], "beetclip:")
+	if prefix != "" && !strings.HasSuffix(prefix, ":") {
+		prefix += ":"
 	}
-	db := 0
-	if s := strings.TrimSpace(vals["db"]); s != "" {
-		if n, err := strconv.Atoi(s); err == nil && n >= 0 {
-			db = n
-		}
+	return redisConfig{
+		addr:          firstNonEmpty(vals["addr"], "127.0.0.1:6379"),
+		username:      strings.TrimSpace(vals["username"]),
+		password:      vals["password"],
+		db:            max0(parseInt(vals["db"], 0)),
+		dialTimeout:   time.Duration(max0(parseInt(vals["dial_timeout_ms"], 2000))) * time.Millisecond,
+		readTimeout:   time.Duration(max0(parseInt(vals["read_timeout_ms"], 3000))) * time.Millisecond,
+		writeTimeout:  time.Duration(max0(parseInt(vals["write_timeout_ms"], 3000))) * time.Millisecond,
+		tls:           parseBool(vals["tls"], false),
+		tlsSkipVerify: parseBool(vals["tls_skip_verify"], false),
+		tlsServerName: strings.TrimSpace(vals["tls_server_name"]),
+		tlsCAFile:     strings.TrimSpace(vals["tls_ca_file"]),
+		keyPrefix:     prefix,
+		cacheEnabled:  parseBool(vals["cache_enabled"], true),
+		cacheTTL:      time.Duration(max0(parseInt(vals["cache_ttl_sec"], 0))) * time.Second,
+		maxRetries:    max0(parseInt(vals["max_retries"], 1)),
 	}
-	cfg.db = db
-	return cfg
+}
+
+func max0(n int) int {
+	if n < 0 {
+		return 0
+	}
+	return n
 }
 
 func (r *redisClient) applyConfig(cfg redisConfig) {
@@ -102,7 +171,38 @@ func (r *redisClient) applyConfig(cfg redisConfig) {
 	}
 }
 
-// connect dials and, when needed, AUTH + SELECT. Caller must not hold r.mu.
+// dial establishes TCP or TLS with configured timeouts.
+func (r *redisClient) dial(cfg redisConfig) (net.Conn, error) {
+	dialer := &net.Dialer{Timeout: cfg.dialTimeout}
+	if !cfg.tls {
+		return dialer.Dial("tcp", cfg.addr)
+	}
+	tlsCfg := &tls.Config{
+		InsecureSkipVerify: cfg.tlsSkipVerify,
+		ServerName:         cfg.tlsServerName,
+		MinVersion:         tls.VersionTLS12,
+	}
+	if tlsCfg.ServerName == "" {
+		host, _, err := net.SplitHostPort(cfg.addr)
+		if err == nil {
+			tlsCfg.ServerName = host
+		}
+	}
+	if cfg.tlsCAFile != "" {
+		pem, err := os.ReadFile(cfg.tlsCAFile)
+		if err != nil {
+			return nil, fmt.Errorf("read CA: %w", err)
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(pem) {
+			return nil, fmt.Errorf("invalid CA file %s", cfg.tlsCAFile)
+		}
+		tlsCfg.RootCAs = pool
+	}
+	return tls.DialWithDialer(dialer, "tcp", cfg.addr, tlsCfg)
+}
+
+// connect dials (TLS), AUTH + SELECT. Caller must not hold r.mu.
 func (r *redisClient) connect() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -110,14 +210,13 @@ func (r *redisClient) connect() error {
 		return nil
 	}
 	cfg := r.cfg
-	c, err := net.DialTimeout("tcp", cfg.addr, 2*time.Second)
+	c, err := r.dial(cfg)
 	if err != nil {
 		return err
 	}
 	r.conn = c
 	r.rd = bufio.NewReader(c)
 
-	// AUTH: Redis 6+ ACL (user+pass) or classic requirepass (pass only).
 	if cfg.password != "" {
 		var authArgs []string
 		if cfg.username != "" {
@@ -132,7 +231,6 @@ func (r *redisClient) connect() error {
 			return fmt.Errorf("AUTH: %w", err)
 		}
 	}
-	// SELECT db (skip 0 — already default)
 	if cfg.db > 0 {
 		if err := r.sendLocked("SELECT", strconv.Itoa(cfg.db)); err != nil {
 			r.conn.Close()
@@ -156,6 +254,13 @@ func (r *redisClient) close() {
 // sendLocked writes one command and reads one reply. Caller must hold r.mu
 // and r.conn/r.rd must be set.
 func (r *redisClient) sendLocked(args ...string) error {
+	cfg := r.cfg
+	if cfg.writeTimeout > 0 {
+		_ = r.conn.SetWriteDeadline(time.Now().Add(cfg.writeTimeout))
+	}
+	if cfg.readTimeout > 0 {
+		_ = r.conn.SetReadDeadline(time.Now().Add(cfg.readTimeout))
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "*%d\r\n", len(args))
 	for _, a := range args {
@@ -177,12 +282,10 @@ func (r *redisClient) sendLocked(args ...string) error {
 		return fmt.Errorf("empty reply")
 	}
 	if line[0] == '-' {
-		// drop bad connection so next command re-auths
 		r.conn.Close()
 		r.conn = nil
 		return fmt.Errorf("%s", line[1:])
 	}
-	// consume bulk payload if any so the stream stays aligned
 	if line[0] == '$' {
 		n, _ := strconv.Atoi(line[1:])
 		if n >= 0 {
@@ -219,81 +322,117 @@ func (r *redisClient) sendLocked(args ...string) error {
 	return nil
 }
 
-// command sends RESP array command and reads one reply (simplified).
+// command sends one RESP command with timeout + limited retry on I/O errors.
 func (r *redisClient) command(args ...string) (string, error) {
-	if err := r.connect(); err != nil {
-		return "", err
+	var lastErr error
+	attempts := r.cfg.maxRetries + 1
+	if attempts < 1 {
+		attempts = 1
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.conn == nil {
-		return "", fmt.Errorf("not connected")
-	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "*%d\r\n", len(args))
-	for _, a := range args {
-		fmt.Fprintf(&b, "$%d\r\n%s\r\n", len(a), a)
-	}
-	if _, err := r.conn.Write([]byte(b.String())); err != nil {
-		r.conn.Close()
-		r.conn = nil
-		return "", err
-	}
-	// read one line reply (enough for +OK / -ERR / $n / :n bulk handled minimally)
-	line, err := r.rd.ReadString('\n')
-	if err != nil {
-		r.conn.Close()
-		r.conn = nil
-		return "", err
-	}
-	line = strings.TrimRight(line, "\r\n")
-	if len(line) == 0 {
-		return "", fmt.Errorf("empty reply")
-	}
-	switch line[0] {
-	case '+', ':':
-		return line[1:], nil
-	case '-':
-		return "", fmt.Errorf("%s", line[1:])
-	case '$':
-		n, _ := strconv.Atoi(line[1:])
-		if n < 0 {
-			return "", nil
+	for i := 0; i < attempts; i++ {
+		if err := r.connect(); err != nil {
+			lastErr = err
+			continue
 		}
-		buf := make([]byte, n+2)
-		if _, err := readFull(r.rd, buf); err != nil {
-			return "", err
+		r.mu.Lock()
+		if r.conn == nil {
+			r.mu.Unlock()
+			lastErr = fmt.Errorf("not connected")
+			continue
 		}
-		return string(buf[:n]), nil
-	case '*':
-		// multi-bulk: drain simple nested for our use (usually *0 or *n of bulk)
-		n, _ := strconv.Atoi(line[1:])
-		var parts []string
-		for i := 0; i < n; i++ {
-			hdr, err := r.rd.ReadString('\n')
-			if err != nil {
-				return "", err
+		var b strings.Builder
+		fmt.Fprintf(&b, "*%d\r\n", len(args))
+		for _, a := range args {
+			fmt.Fprintf(&b, "$%d\r\n%s\r\n", len(a), a)
+		}
+		if _, err := r.conn.Write([]byte(b.String())); err != nil {
+			r.conn.Close()
+			r.conn = nil
+			r.mu.Unlock()
+			lastErr = err
+			continue
+		}
+		line, err := r.rd.ReadString('\n')
+		if err != nil {
+			r.conn.Close()
+			r.conn = nil
+			r.mu.Unlock()
+			lastErr = err
+			continue
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if len(line) == 0 {
+			r.mu.Unlock()
+			lastErr = fmt.Errorf("empty reply")
+			continue
+		}
+		if line[0] == '-' {
+			// Redis error (e.g. NOAUTH) — don't retry same command blindly
+			msg := line[1:]
+			r.mu.Unlock()
+			return "", fmt.Errorf("%s", msg)
+		}
+		if line[0] == '$' {
+			n, _ := strconv.Atoi(line[1:])
+			if n < 0 {
+				r.mu.Unlock()
+				return "", nil
 			}
-			hdr = strings.TrimRight(hdr, "\r\n")
-			if strings.HasPrefix(hdr, "$") {
-				ln, _ := strconv.Atoi(hdr[1:])
-				if ln < 0 {
-					parts = append(parts, "")
-					continue
-				}
-				buf := make([]byte, ln+2)
-				if _, err := readFull(r.rd, buf); err != nil {
-					return "", err
-				}
-				parts = append(parts, string(buf[:ln]))
-			} else {
-				parts = append(parts, strings.TrimPrefix(hdr, "+"))
+			buf := make([]byte, n+2)
+			if _, err := readFull(r.rd, buf); err != nil {
+				r.conn.Close()
+				r.conn = nil
+				r.mu.Unlock()
+				lastErr = err
+				continue
 			}
+			r.mu.Unlock()
+			return string(buf[:n]), nil
 		}
-		return strings.Join(parts, "\x00"), nil
-	default:
+		if line[0] == '*' {
+			n, _ := strconv.Atoi(line[1:])
+			var parts []string
+			drainErr := error(nil)
+			for j := 0; j < n; j++ {
+				hdr, err := r.rd.ReadString('\n')
+				if err != nil {
+					drainErr = err
+					break
+				}
+				hdr = strings.TrimRight(hdr, "\r\n")
+				if strings.HasPrefix(hdr, "$") {
+					ln, _ := strconv.Atoi(hdr[1:])
+					if ln < 0 {
+						parts = append(parts, "")
+						continue
+					}
+					buf := make([]byte, ln+2)
+					if _, err := readFull(r.rd, buf); err != nil {
+						drainErr = err
+						break
+					}
+					parts = append(parts, string(buf[:ln]))
+				} else {
+					parts = append(parts, strings.TrimPrefix(hdr, "+"))
+				}
+			}
+			if drainErr != nil {
+				r.conn.Close()
+				r.conn = nil
+				r.mu.Unlock()
+				lastErr = drainErr
+				continue
+			}
+			r.mu.Unlock()
+			return strings.Join(parts, "\x00"), nil
+		}
+		r.mu.Unlock()
 		return line, nil
 	}
+	if lastErr == nil {
+		lastErr = fmt.Errorf("redis command failed")
+	}
+	return "", lastErr
 }
 
 func readFull(r *bufio.Reader, buf []byte) (int, error) {
