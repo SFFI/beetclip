@@ -1,6 +1,6 @@
 # BeetClip
 
-> 感谢 [Beetroot](https://github.com/beetrootapp/beetroot)——优秀的剪贴板历史工具，给了我们很多产品与交互上的启发。BeetClip 是站在它肩膀上、面向可插拔检索与自定义扩展的另一条实现路径。
+> 感谢 **Beetroot**——优秀的剪贴板历史工具，给了我们很多产品与交互上的启发。BeetClip 是站在它肩膀上、面向可插拔检索与自定义扩展的另一条实现路径。
 
 **BeetClip** 是一款用 [MyGo](https://mygo.run/)（Go 原生 UI）实现的桌面剪贴板历史工具：托盘常驻、全局快捷键呼出、文本/图片历史、带备注与标签的收藏，以及可切换的检索后端插件（Sidecar 进程）。
 
@@ -207,7 +207,7 @@ docker run -d -p 7700:7700 --name meili getmeili/meilisearch:v1.11
 
 ## 致谢
 
-- **[Beetroot](https://github.com/beetrootapp/beetroot)** — 剪贴板历史产品的标杆参考，本项目在思路上深受启发，特此致谢。  
+- **[Beetroot]** — 剪贴板历史产品的标杆参考，本项目在思路上深受启发，特此致谢。  
 - **[MyGo](https://mygo.run/)** — 提供原生 UI、托盘、全局快捷键、SQLite 等桌面能力。  
 - **Meilisearch / Elasticsearch / Redis / Memcached** 社区 — 检索与缓存生态。  
 
