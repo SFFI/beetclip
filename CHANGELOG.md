@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 1.2.0
 
+### Features
 - **热更新**：按 GitHub Release 标签（`vX.Y.Z`）签名校验更新；**仅手动**检查（托盘 / 设置 → 检查更新），官方更新窗口
+- 公钥写入 `mygo.json`；私钥由 `build.ps1` 从本机 keygen 路径加载，不入库
 
-## v1.1.0
+## 1.1.0
 
 ### Features
 - **Close button behavior** (Settings → General): choose **Ask**, **Minimize to tray**, or **Quit**
@@ -22,6 +24,6 @@
 - `beetclip/build.ps1`: MyGo packaging + stripped sidecars (`-s -w -trimpath`), ships `locales/*.json`
 - Binaries ~12MB main / ~3–7MB plugins
 
-## v1.0.0
+## 1.0.0
 
 - First public release: clipboard history, favorites with notes/tags, tray + global hotkey, sidecar search plugins (Meilisearch, Elasticsearch, Redis, Memcached, mock), MIT license
