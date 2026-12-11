@@ -1207,6 +1207,14 @@ func main() {
 		DisableAutomaticChecks: true,
 	}))
 
+	// Single instance: a second launch forwards to the first and shows its window.
+	if !mygo.App.RequestSingleInstanceLock() {
+		return
+	}
+	mygo.App.OnSecondInstance(func(args []string, workingDir string) {
+		showMain()
+	})
+
 	// Prefer locale JSON on disk over the embedded catalog (hot-reloadable).
 	if exe, err := os.Executable(); err == nil {
 		if cat, dir, err := dynlang.Load(dynlang.DirCandidates(exe, userDataDir()), "zh-Hans"); err == nil && cat != nil {
