@@ -1,0 +1,23 @@
+# Changelog
+
+## v1.1.0
+
+### Features
+- **Close button behavior** (Settings → General): choose **Ask**, **Minimize to tray**, or **Quit**
+- **Plugin list UX**: only the active backend is shown by default; others hide under **Other plugins / switch…**
+- **i18n**: Simplified Chinese + English JSON catalogs; **reload language files at runtime** without rebuild
+- **Redis settings**: username, password, database index, TLS (incl. CA / skip verify / SNI), dial/read/write timeouts, key prefix, cache TTL/enabled, max retries
+- **Tray**: double-click opens the main window; tray icon uses the same artwork as the taskbar
+
+### Fixes
+- Settings and History can **scroll to the bottom** without maximizing the window
+- Missing `Sqlitecore` when using plain `go build` — **must use `mygo build` / `build.ps1`**
+- Copy `Sqlitecore.dll` beside `beetclip.exe` for the convenience path
+
+### Build
+- `beetclip/build.ps1`: MyGo packaging + stripped sidecars (`-s -w -trimpath`), ships `locales/*.json`
+- Binaries ~12MB main / ~3–7MB plugins
+
+## v1.0.0
+
+- First public release: clipboard history, favorites with notes/tags, tray + global hotkey, sidecar search plugins (Meilisearch, Elasticsearch, Redis, Memcached, mock), MIT license
