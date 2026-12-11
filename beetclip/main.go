@@ -69,6 +69,7 @@ type app struct {
 	activePlug  *ui.Signal[string] // "local" or plugin name currently running
 	limitStr    *ui.Signal[string]
 	closeAction *ui.Signal[string] // ask | tray | quit
+	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
 
 	// favorite editor
 	favOpen      *ui.Signal[bool]
@@ -158,6 +159,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		activePlug:   ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:     ui.NewSignal(limit),
 		closeAction:  ui.NewSignal(closeAct),
+		pluginsOpen:  ui.NewSignal(false),
 		favOpen:      ui.NewSignal(false),
 		favItemID:    ui.NewSignal(""),
 		favNote:      ui.NewSignal(""),
@@ -972,18 +974,35 @@ func (a *app) settingsView() {
 							} else {
 								ui.Button(locales.Enable()).Style(s.Width(72)).OnClick(func() {
 									a.activateBackend(name)
+									if a.pluginsOpen != nil {
+										a.pluginsOpen.Set(false)
+									}
 								})
 							}
 							ui.Button(locales.SettingsAction()).Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
 						})
 					})
 				}
-				pluginRow(locales.LocalFTS(), "local")
-				pluginRow("Meilisearch", "meilisearch")
-				pluginRow("Elasticsearch", "elasticsearch")
-				pluginRow(locales.RedisCache(), "redis")
-				pluginRow("Memcached", "memcached")
-				pluginRow(locales.MockTest(), "mock")
+
+				// Only the active backend is always visible; the rest hide
+				// behind a collapsible until the user wants to switch.
+				ui.Dynamic(func() {
+					cur := a.activePlug.Get()
+					if cur == "" {
+						cur = "local"
+					}
+					pluginRow(pluginLabelFor(cur), cur)
+				})
+				ui.Collapsible(locales.OtherPlugins(), a.pluginsOpen, func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						pluginRow(locales.LocalFTS(), "local")
+						pluginRow("Meilisearch", "meilisearch")
+						pluginRow("Elasticsearch", "elasticsearch")
+						pluginRow(locales.RedisCache(), "redis")
+						pluginRow("Memcached", "memcached")
+						pluginRow(locales.MockTest(), "mock")
+					})
+				})
 
 				ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
 				ui.Text(locales.HintPluginSettings()).Style(muted)
@@ -1006,6 +1025,25 @@ func (a *app) settingsView() {
 			})
 		})
 	})
+}
+
+func pluginLabelFor(name string) string {
+	switch name {
+	case "local":
+		return locales.LocalFTS()
+	case "meilisearch":
+		return "Meilisearch"
+	case "elasticsearch":
+		return "Elasticsearch"
+	case "redis":
+		return locales.RedisCache()
+	case "memcached":
+		return "Memcached"
+	case "mock":
+		return locales.MockTest()
+	default:
+		return name
+	}
 }
 
 // languageTags lists locales available at runtime (disk override + built-ins).

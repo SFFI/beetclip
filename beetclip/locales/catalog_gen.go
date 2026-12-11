@@ -754,6 +754,18 @@ func (msgs Messages) SearchBackend() string {
 	return Catalog.Format(msgs.locale, "searchBackend", nil)
 }
 
+// OtherPlugins says "其他插件 / 切换…"
+// in the language the app shows.
+func OtherPlugins() string {
+	return i18n.Say(func(l string) string { return In(l).OtherPlugins() })
+}
+
+// OtherPlugins says "其他插件 / 切换…"
+// in the language of msgs.
+func (msgs Messages) OtherPlugins() string {
+	return Catalog.Format(msgs.locale, "otherPlugins", nil)
+}
+
 // Current says "当前"
 // in the language the app shows.
 func Current() string {

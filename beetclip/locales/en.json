@@ -115,6 +115,7 @@
   "clickToRecord": "Click to record shortcut",
   "historyLimit": "History limit",
   "searchBackend": "Search backend",
+  "otherPlugins": "Other plugins / switch…",
   "current": "Current",
   "pluginConnHint": "Connection options are configured in each plugin's own settings dialog",
   "running": "Running",

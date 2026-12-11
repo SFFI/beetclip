@@ -115,6 +115,7 @@
   "clickToRecord": "点击录制快捷键",
   "historyLimit": "历史上限",
   "searchBackend": "检索后端",
+  "otherPlugins": "其他插件 / 切换…",
   "current": "当前",
   "pluginConnHint": "连接参数在各插件自己的设置弹框中配置",
   "running": "已启动",
