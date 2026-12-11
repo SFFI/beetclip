@@ -30,6 +30,7 @@
 - **剪贴板历史**：单条 **文本** 或 **图片**；内容哈希去重；可配置上限，淘汰时**跳过收藏**
 - **收藏**：必须填写 **备注**，可选 **标签**；取消收藏后历史仍保留
 - **全局快捷键**：默认 `Ctrl+Shift+V`；设置页用 **快捷键录制控件** 改键（需含 Ctrl/Alt/Super 或 F 键）
+- **多语言（i18n）**：JSON 消息目录 `locales/*.json`，v1 提供 **简体中文 / English**；设置 → 通用 → **界面语言** 切换（MyGo 会记住选择）
 - **关闭窗口**：可选「最小化到托盘」或「退出程序」
 - **托盘**：**双击**打开主窗口；单击/右击出菜单；可暂停/恢复捕获
 - **检索**  
@@ -37,6 +38,23 @@
   - 插件：`meilisearch` / `elasticsearch`（全文）、`redis` / `memcached`（缓存）、`mock`（协议测试）  
   - 失败自动 **降级本地**，状态栏可见  
 - **插件设置**：每个插件自己的配置弹框与配置文件（见下文）
+
+---
+
+## 多语言（i18n）
+
+消息目录在 `beetclip/locales/`，**JSON 配置**：
+
+| 文件 | 语言 |
+|------|------|
+| `zh-Hans.json` | 简体中文（源语言，`mygo.json` → `i18n.source`） |
+| `en.json` | English |
+
+- 配置：`mygo.json` → `"i18n": { "dir": "locales", "source": "zh-Hans" }`
+- 生成代码：`go tool mygo generate` → `locales/catalog_gen.go`（类型安全的 `locales.Xxx()`）
+- **切换**：设置 → 通用 → **界面语言** → 简体中文 / English（调用 `mygo.App.SetLocale`，会持久化）
+- 校验：`go tool mygo i18n check`
+- 新增语言：在 `locales/` 增加 `ja.json` 等（键与源语言一致），再 `go tool mygo generate`，并在设置页加上对应按钮
 
 ---
 

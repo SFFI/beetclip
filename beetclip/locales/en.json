@@ -1,0 +1,159 @@
+{
+  "@@locale": "en",
+  "ready": "Ready",
+  "loadFailed": "Load failed: {err}",
+  "@loadFailed": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
+  },
+  "copiedImage": "Image copied",
+  "readImageFailed": "Failed to read image",
+  "copied": "Copied",
+  "noteRequired": "Note is required",
+  "favorited": "Favorited",
+  "unfavorited": "Removed from favorites",
+  "deleted": "Deleted",
+  "clearedNonFav": "Cleared {count} non-favorite items",
+  "@clearedNonFav": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "settingsSaved": "Settings saved",
+  "localNoPluginSettings": "Local backend has no plugin settings",
+  "pluginNotFound": "Plugin not found: {name}",
+  "@pluginNotFound": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginSettingsTitle": "{name} settings",
+  "@pluginSettingsTitle": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginSettingsSaved": "{name} settings saved",
+  "@pluginSettingsSaved": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "localAlreadyRunning": "Local search is already running",
+  "alreadyRunning": "{name} is already running",
+  "@alreadyRunning": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "usingLocal": "Using local search",
+  "pluginMissingFallback": "Plugin not found: {name} (fell back to local)",
+  "@pluginMissingFallback": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "startFailed": "Start failed: {err}",
+  "@startFailed": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
+  },
+  "startedBackend": "Started: {name}",
+  "@startedBackend": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "hotkeyCleared": "Global hotkey cleared",
+  "hotkeyUnset": "No global hotkey set",
+  "hotkeyActive": "Global hotkey active: {keys}",
+  "@hotkeyActive": {
+    "placeholders": {
+      "keys": { "type": "String" }
+    }
+  },
+  "hotkeyRegisterFailed": "Failed to register hotkey",
+  "hotkeyRegisterFailedWith": "Failed to register hotkey: {err}",
+  "@hotkeyRegisterFailedWith": {
+    "placeholders": {
+      "err": { "type": "String" }
+    }
+  },
+  "hotkeyRecording": "Press a shortcut… (Esc to cancel, Backspace to clear)",
+  "tabHistory": "History",
+  "tabFavorites": "Favorites",
+  "tabSettings": "Settings",
+  "favoriteTitle": "Favorite item",
+  "noteRequiredLabel": "Note (required)",
+  "notePlaceholder": "Why is this important…",
+  "tagsLabel": "Tags (comma-separated, optional)",
+  "tagsPlaceholder": "work, todo",
+  "cancel": "Cancel",
+  "saveFavorite": "Save favorite",
+  "loadingPluginSettings": "Loading plugin settings…",
+  "pluginConfigHint": "Saved in the plugin's own config directory; the plugin reads and writes it.",
+  "save": "Save",
+  "searchHistory": "Search history…",
+  "refresh": "Refresh",
+  "clearNonFav": "Clear non-favorites",
+  "emptyHistory": "No history yet. Copy some text to try.",
+  "favoritesHint": "Favorites require a note; tags are optional.",
+  "emptyFavorites": "No favorites yet.",
+  "kindText": "Text",
+  "kindImage": "Image",
+  "imagePlaceholder": "[image]",
+  "notePrefix": "Note: ",
+  "tagsPrefix": "Tags: ",
+  "copy": "Copy",
+  "editNote": "Edit note",
+  "unfavorite": "Unfavorite",
+  "delete": "Delete",
+  "general": "General",
+  "globalHotkey": "Global hotkey",
+  "clickToRecord": "Click to record shortcut",
+  "historyLimit": "History limit",
+  "searchBackend": "Search backend",
+  "current": "Current",
+  "pluginConnHint": "Connection options are configured in each plugin's own settings dialog",
+  "running": "Running",
+  "inUse": "In use",
+  "restart": "Restart",
+  "enable": "Enable",
+  "settingsAction": "Settings…",
+  "localFTS": "Local FTS",
+  "redisCache": "Redis cache",
+  "mockTest": "Mock (test)",
+  "notesSection": "Notes",
+  "hintPluginSettings": "· Use Settings… to open each plugin's own dialog (fields declared by the plugin)",
+  "hintFullText": "· Meilisearch/Elasticsearch: full-text search",
+  "hintCache": "· Redis/Memcached: cache only; full-text stays local",
+  "hintAI": "· AI history cleanup: not in v1, planned later",
+  "saveGeneral": "Save general settings",
+  "testConnection": "Test connection",
+  "connOk": "Connection OK: {name}",
+  "@connOk": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "connFail": "Connection failed: {detail}",
+  "@connFail": {
+    "placeholders": {
+      "detail": { "type": "String" }
+    }
+  },
+  "language": "Language",
+  "trayTooltip": "BeetClip (double-click to open)",
+  "trayOpen": "Open BeetClip",
+  "trayPause": "Pause capture",
+  "trayPaused": "Capture paused",
+  "trayResume": "Resume capture",
+  "trayResumed": "Capture resumed",
+  "closeDialogTitle": "How do you want to close the window?",
+  "closeDialogDetail": "\"Minimize to tray\" keeps recording in the background; \"Quit\" exits the app.",
+  "minimizeToTray": "Minimize to tray",
+  "quitApp": "Quit",
+  "minimizedToTray": "Minimized to tray"
+}

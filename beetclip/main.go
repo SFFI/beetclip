@@ -17,6 +17,7 @@ import (
 	"github.com/beetclip/beetclip/internal/capture"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/store"
+	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -120,7 +121,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		query:        ui.NewSignal(""),
 		items:        ui.NewStore([]store.Item{}),
 		favorites:    ui.NewStore([]store.Item{}),
-		status:       ui.NewSignal("就绪"),
+		status:       ui.NewSignal(locales.Ready()),
 		paused:       ui.NewSignal(false),
 		hotkey:       ui.NewSignal(hk),
 		hotkeyKS:     ui.NewSignal(ks),
@@ -172,7 +173,7 @@ func (a *app) refresh() {
 		list, err = a.st.List(ctx, q, false, limit)
 	}
 	if err != nil {
-		a.status.Set("加载失败: " + err.Error())
+		a.status.Set(locales.LoadFailed(err.Error()))
 		return
 	}
 	a.items.Set(list)
@@ -196,15 +197,15 @@ func (a *app) copyToClipboard(it store.Item) {
 		data, err := os.ReadFile(it.ImagePath)
 		if err == nil {
 			if err := mygo.Clipboard.WriteImage(data); err == nil {
-				a.setStatus("已复制图片")
+				a.setStatus(locales.CopiedImage())
 				return
 			}
 		}
-		a.setStatus("读取图片失败")
+		a.setStatus(locales.ReadImageFailed())
 		return
 	}
 	mygo.Clipboard.WriteText(it.ContentText)
-	a.setStatus("已复制")
+	a.setStatus(locales.Copied())
 }
 
 func (a *app) openFavorite(it store.Item) {
@@ -220,7 +221,7 @@ func (a *app) saveFavorite() {
 	id := a.favItemID.Get()
 	note := strings.TrimSpace(a.favNote.Get())
 	if note == "" {
-		a.favError.Set("备注必填")
+		a.favError.Set(locales.NoteRequired())
 		return
 	}
 	var tags []string
@@ -240,7 +241,7 @@ func (a *app) saveFavorite() {
 		_ = a.rt.Index(ctx, toDocs(docs))
 	}
 	a.favOpen.Set(false)
-	a.setStatus("已收藏")
+	a.setStatus(locales.Favorited())
 	a.refresh()
 }
 
@@ -250,7 +251,7 @@ func (a *app) unfavorite(id string) {
 	if docs, err := a.st.ItemDocs(ctx, []string{id}); err == nil && len(docs) > 0 {
 		_ = a.rt.Index(ctx, toDocs(docs))
 	}
-	a.setStatus("已取消收藏")
+	a.setStatus(locales.Unfavorited())
 	a.refresh()
 }
 
@@ -258,14 +259,14 @@ func (a *app) deleteItem(id string) {
 	ctx := context.Background()
 	_ = a.st.DeleteItem(ctx, id)
 	_ = a.rt.Delete(ctx, []string{id})
-	a.setStatus("已删除")
+	a.setStatus(locales.Deleted())
 	a.refresh()
 }
 
 func (a *app) clearNonFav() {
 	ctx := context.Background()
 	n, _ := a.st.ClearNonFavorites(ctx)
-	a.setStatus("已清空 " + strconv.FormatInt(n, 10) + " 条非收藏")
+	a.setStatus(locales.ClearedNonFav(int(n)))
 	a.refresh()
 }
 
@@ -278,7 +279,7 @@ func (a *app) applySettings() {
 	}
 	backend := strings.TrimSpace(a.backendName.Get())
 	_ = a.st.SetSetting(ctx, settingBackend, backend)
-	a.setStatus("设置已保存")
+	a.setStatus(locales.SettingsSaved())
 	a.registerHotkey()
 	a.activateBackend(backend)
 }
@@ -293,7 +294,7 @@ func (a *app) sidecarEnv(name string) map[string]string {
 // When name is the active backend, the existing process is reused (not closed by settings UI).
 func (a *app) ensureSidecar(name string) (*search.Sidecar, error) {
 	if name == "" || name == "local" {
-		return nil, fmt.Errorf("本地后端无插件设置")
+		return nil, fmt.Errorf("%s", locales.LocalNoPluginSettings())
 	}
 	// Reuse already-running active sidecar to avoid duplicate processes.
 	if b := a.rt.ActiveBackend(); b != nil {
@@ -303,7 +304,7 @@ func (a *app) ensureSidecar(name string) (*search.Sidecar, error) {
 	}
 	path := findPluginBinary(a.pluginDir, name)
 	if path == "" {
-		return nil, fmt.Errorf("未找到插件 %s", name)
+		return nil, fmt.Errorf("%s", locales.PluginNotFound(name))
 	}
 	return search.StartSidecar(context.Background(), name, path, a.sidecarEnv(name))
 }
@@ -319,11 +320,11 @@ func (a *app) isPluginRunning(name string) bool {
 // openPluginSettings loads schema+values from the plugin and shows its dialog.
 func (a *app) openPluginSettings(name string) {
 	if name == "" || name == "local" {
-		a.setStatus("本地后端没有插件设置")
+		a.setStatus(locales.LocalNoPluginSettings())
 		return
 	}
 	a.plugName.Set(name)
-	a.plugTitle.Set(name + " 设置")
+	a.plugTitle.Set(locales.PluginSettingsTitle(name))
 	a.plugError.Set("")
 	a.plugFields.Set(nil)
 	a.plugOpen.Set(true)
@@ -421,7 +422,7 @@ func (a *app) doSavePluginSettings(sc *search.Sidecar, name string) {
 	if win := mainWin; win != nil {
 		win.Update(func() {
 			a.plugOpen.Set(false)
-			a.setStatus(name + " 设置已保存")
+			a.setStatus(locales.PluginSettingsSaved(name))
 			if a.plugSidecar != nil && a.plugSidecar != sc {
 				_ = a.plugSidecar.Close()
 			}
@@ -466,9 +467,9 @@ func (a *app) activateBackendForce(name string, force bool) {
 			a.activePlug.Set(name)
 			_ = a.st.SetSetting(ctx, settingBackend, name)
 			if name == "local" {
-				a.setStatus("本地检索已在运行")
+				a.setStatus(locales.LocalAlreadyRunning())
 			} else {
-				a.setStatus(name + " 已在运行")
+				a.setStatus(locales.AlreadyRunning(name))
 			}
 			return
 		}
@@ -484,18 +485,18 @@ func (a *app) activateBackendForce(name string, force bool) {
 	a.rt.SetActive(nil)
 
 	if name == "local" {
-		a.setStatus("使用本地检索")
+		a.setStatus(locales.UsingLocal())
 		return
 	}
 	path := findPluginBinary(a.pluginDir, name)
 	if path == "" {
-		a.setStatus("未找到插件: " + name + "（回退本地）")
+		a.setStatus(locales.PluginMissingFallback(name))
 		a.activePlug.Set("local")
 		return
 	}
 	sc, err := search.StartSidecar(ctx, name, path, a.sidecarEnv(name))
 	if err != nil {
-		a.setStatus("启动失败: " + err.Error())
+		a.setStatus(locales.StartFailed(err.Error()))
 		a.rt.SetActive(nil)
 		a.activePlug.Set("local")
 		return
@@ -508,7 +509,7 @@ func (a *app) activateBackendForce(name string, force bool) {
 			_ = a.rt.Index(ctx, toDocs(docs))
 		}
 	}
-	a.setStatus("已启动: " + name)
+	a.setStatus(locales.StartedBackend(name))
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -606,7 +607,7 @@ func (a *app) applyHotkeyFromRecorder() {
 			registeredHotkey = ""
 		}
 		_ = a.st.SetSetting(ctx, settingHotkey, "")
-		a.setStatus("已清除全局快捷键")
+		a.setStatus(locales.HotkeyCleared())
 		return
 	}
 	// Accelerator() is the form mygo.GlobalShortcut.Register accepts.
@@ -623,7 +624,7 @@ func (a *app) registerHotkey() {
 		registeredHotkey = ""
 	}
 	if hk == "" {
-		a.setStatus("未设置全局快捷键")
+		a.setStatus(locales.HotkeyUnset())
 		return
 	}
 	// Prefer accelerator form from ParseKeyShortcut when possible.
@@ -642,15 +643,15 @@ func (a *app) registerHotkey() {
 		if err == nil {
 			registeredHotkey = acc
 			a.hotkey.Set(acc)
-			a.setStatus("全局快捷键已生效: " + acc)
+			a.setStatus(locales.HotkeyActive(acc))
 			return
 		}
 		lastErr = err
 		mygo.GlobalShortcut.Unregister(acc)
 	}
-	msg := "快捷键注册失败"
+	msg := locales.HotkeyRegisterFailed()
 	if lastErr != nil {
-		msg += ": " + lastErr.Error()
+		msg = locales.HotkeyRegisterFailedWith(lastErr.Error())
 	}
 	a.setStatus(msg)
 	log.Println("hotkey:", lastErr)
@@ -673,7 +674,7 @@ func (a *app) view() {
 			ui.Text(a.status).Style(muted)
 		})
 
-		ui.Segmented(a.tab, "历史", "收藏", "设置")
+		ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
 
 		ui.Show(func() bool { return a.tab.Get() == 0 }, func() { a.historyView() })
 		ui.Show(func() bool { return a.tab.Get() == 1 }, func() { a.favoritesView() })
@@ -683,15 +684,15 @@ func (a *app) view() {
 	// Favorite dialog
 	ui.Dialog(a.favOpen, func(panel ui.Element) {
 		ui.Column().Style(s.Width(360), s.Padding(16), s.Gap(10)).Children(func() {
-			ui.Text("收藏条目").Style(s.FontWeight(s.Bold))
-			ui.Text("备注（必填）").Style(muted)
-			ui.TextInput(a.favNote).Placeholder("这条记录为什么重要…")
-			ui.Text("标签（逗号分隔，可选）").Style(muted)
-			ui.TextInput(a.favTags).Placeholder("工作, 待办")
+			ui.Text(locales.FavoriteTitle()).Style(s.FontWeight(s.Bold))
+			ui.Text(locales.NoteRequiredLabel()).Style(muted)
+			ui.TextInput(a.favNote).Placeholder(locales.NotePlaceholder())
+			ui.Text(locales.TagsLabel()).Style(muted)
+			ui.TextInput(a.favTags).Placeholder(locales.TagsPlaceholder())
 			ui.Text(a.favError).Style(s.TextColor(s.Palette.Danger))
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button("取消").OnClick(func() { a.favOpen.Set(false) })
-				ui.PrimaryButton("保存收藏").OnClick(func() { a.saveFavorite() })
+				ui.Button(locales.Cancel()).OnClick(func() { a.favOpen.Set(false) })
+				ui.PrimaryButton(locales.SaveFavorite()).OnClick(func() { a.saveFavorite() })
 			})
 		})
 	})
@@ -704,7 +705,7 @@ func (a *app) view() {
 			ui.Dynamic(func() {
 				fields := a.plugFields.Get()
 				if len(fields) == 0 {
-					ui.Text("正在加载插件设置…").Style(muted)
+					ui.Text(locales.LoadingPluginSettings()).Style(muted)
 					return
 				}
 				for _, f := range fields {
@@ -719,10 +720,10 @@ func (a *app) view() {
 					})
 				}
 			})
-			ui.Text("配置保存在插件自己的 config 目录，由插件读写。").Style(muted)
+			ui.Text(locales.PluginConfigHint()).Style(muted)
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button("取消").OnClick(func() { a.closePluginSettings() })
-				ui.PrimaryButton("保存").OnClick(func() { a.savePluginSettings() })
+				ui.Button(locales.Cancel()).OnClick(func() { a.closePluginSettings() })
+				ui.PrimaryButton(locales.Save()).OnClick(func() { a.savePluginSettings() })
 			})
 		})
 	})
@@ -731,16 +732,16 @@ func (a *app) view() {
 func (a *app) historyView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			ui.TextInput(a.query).Placeholder("搜索历史…").Style(s.Width(s.Fill)).OnChange(func() { a.refresh() })
-			ui.Button("刷新").OnClick(func() { a.refresh() })
-			ui.Button("清空非收藏").OnClick(func() { a.clearNonFav() })
+			ui.TextInput(a.query).Placeholder(locales.SearchHistory()).Style(s.Width(s.Fill)).OnChange(func() { a.refresh() })
+			ui.Button(locales.Refresh()).OnClick(func() { a.refresh() })
+			ui.Button(locales.ClearNonFav()).OnClick(func() { a.clearNonFav() })
 		})
 
 		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
-					ui.Text("暂无历史。复制一些文本试试。").Style(muted)
+					ui.Text(locales.EmptyHistory()).Style(muted)
 					return
 				}
 				for _, it := range list {
@@ -753,12 +754,12 @@ func (a *app) historyView() {
 
 func (a *app) favoritesView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(8)).Children(func() {
-		ui.Text("收藏必须带备注；标签可选。").Style(muted)
+		ui.Text(locales.FavoritesHint()).Style(muted)
 		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {
-					ui.Text("暂无收藏。").Style(muted)
+					ui.Text(locales.EmptyFavorites()).Style(muted)
 					return
 				}
 				for _, it := range list {
@@ -772,9 +773,9 @@ func (a *app) favoritesView() {
 func (a *app) itemRow(it store.Item, showNote bool) {
 	ui.Column().Style(cardSt).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-			kind := "文本"
+			kind := locales.KindText()
 			if it.Kind == store.KindImage {
-				kind = "图片"
+				kind = locales.KindImage()
 			}
 			ui.Textf("%s · %s", kind, it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
 			if it.IsFavorite {
@@ -786,26 +787,26 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 			if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
 				ui.Image(bm).Style(s.Width(96), s.Height(96))
 			} else {
-				ui.Text("[图片]").Style(muted)
+				ui.Text(locales.ImagePlaceholder()).Style(muted)
 			}
 		} else {
 			ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
 		}
 		if showNote && it.Note != "" {
-			ui.Text("备注: "+it.Note).Style(muted)
+			ui.Text(locales.NotePrefix()+it.Note).Style(muted)
 			if len(it.Tags) > 0 {
-				ui.Text("标签: "+strings.Join(it.Tags, ", ")).Style(muted)
+				ui.Text(locales.TagsPrefix()+strings.Join(it.Tags, ", ")).Style(muted)
 			}
 		}
 		ui.Row().Style(s.Gap(6)).Children(func() {
-			ui.PrimaryButton("复制").OnClick(func() { a.copyToClipboard(it) })
+			ui.PrimaryButton(locales.Copy()).OnClick(func() { a.copyToClipboard(it) })
 			if !it.IsFavorite {
 				ui.Button("收藏").OnClick(func() { a.openFavorite(it) })
 			} else {
-				ui.Button("改备注").OnClick(func() { a.openFavorite(it) })
-				ui.Button("取消收藏").OnClick(func() { a.unfavorite(it.ID) })
+				ui.Button(locales.EditNote()).OnClick(func() { a.openFavorite(it) })
+				ui.Button(locales.Unfavorite()).OnClick(func() { a.unfavorite(it.ID) })
 			}
-			ui.Button("删除").OnClick(func() { a.deleteItem(it.ID) })
+			ui.Button(locales.Delete()).OnClick(func() { a.deleteItem(it.ID) })
 		})
 	})
 }
@@ -820,21 +821,36 @@ func (a *app) settingsView() {
 			s.Padding(16),
 			s.Gap(12),
 		).Children(func() {
-			ui.Text("通用").Style(s.FontWeight(s.Bold))
+			ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
+
+			// Language switcher (zh-Hans / en; MyGo persists SetLocale).
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+				ui.Text(locales.Language()).Style(muted)
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+					ui.Button("简体中文").Style(s.Width(110)).OnClick(func() {
+						mygo.App.SetLocale("zh-Hans")
+						a.setStatus(locales.Language() + ": 简体中文")
+					})
+					ui.Button("English").Style(s.Width(110)).OnClick(func() {
+						mygo.App.SetLocale("en")
+						a.setStatus(locales.Language() + ": English")
+					})
+				})
+			})
 
 			// Stack label above control so the recorder cannot overflow the row.
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text("全局快捷键").Style(muted)
+				ui.Text(locales.GlobalHotkey()).Style(muted)
 				ui.ShortcutRecorder(a.hotkeyKS).
-					Label("全局快捷键").
-					Placeholder("点击录制快捷键").
+					Label(locales.GlobalHotkey()).
+					Placeholder(locales.ClickToRecord()).
 					OnRecording(func(recording bool) {
 						if recording {
 							if registeredHotkey != "" {
 								mygo.GlobalShortcut.Unregister(registeredHotkey)
 								registeredHotkey = ""
 							}
-							a.setStatus("请按下快捷键组合…（Esc 取消，Backspace 清除）")
+							a.setStatus(locales.HotkeyRecording())
 						} else {
 							a.applyHotkeyFromRecorder()
 						}
@@ -843,16 +859,16 @@ func (a *app) settingsView() {
 			})
 
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text("历史上限").Style(muted)
+				ui.Text(locales.HistoryLimit()).Style(muted)
 				ui.TextInput(a.limitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
 			})
 
-			ui.Text("检索后端").Style(s.FontWeight(s.Bold))
+			ui.Text(locales.SearchBackend()).Style(s.FontWeight(s.Bold))
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text("当前").Style(s.Width(80))
+				ui.Text(locales.Current()).Style(s.Width(80))
 				ui.Text(a.backendName).Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
 			})
-			ui.Text("连接参数在各插件自己的设置弹框中配置").Style(muted)
+			ui.Text(locales.PluginConnHint()).Style(muted)
 
 			pluginRow := func(label, name string) {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
@@ -860,45 +876,45 @@ func (a *app) settingsView() {
 					ui.Dynamic(func() {
 						running := a.activePlug.Get() == name
 						if running {
-							ui.Badge("已启动").Style(s.TextColor(s.Palette.Success))
+							ui.Badge(locales.Running()).Style(s.TextColor(s.Palette.Success))
 							if name == "local" {
-								ui.Button("使用中").Disabled(true).Style(s.Width(72))
+								ui.Button(locales.InUse()).Disabled(true).Style(s.Width(72))
 							} else {
-								ui.Button("重启").Style(s.Width(72)).OnClick(func() {
+								ui.Button(locales.Restart()).Style(s.Width(72)).OnClick(func() {
 									a.activateBackendForce(name, true)
 								})
 							}
 						} else {
-							ui.Button("启用").Style(s.Width(72)).OnClick(func() {
+							ui.Button(locales.Enable()).Style(s.Width(72)).OnClick(func() {
 								a.activateBackend(name)
 							})
 						}
-						ui.Button("设置…").Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
+						ui.Button(locales.SettingsAction()).Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
 					})
 				})
 			}
-			pluginRow("本地 FTS", "local")
+			pluginRow(locales.LocalFTS(), "local")
 			pluginRow("Meilisearch", "meilisearch")
 			pluginRow("Elasticsearch", "elasticsearch")
-			pluginRow("Redis 缓存", "redis")
+			pluginRow(locales.RedisCache(), "redis")
 			pluginRow("Memcached", "memcached")
-			pluginRow("Mock（测试）", "mock")
+			pluginRow(locales.MockTest(), "mock")
 
-			ui.Text("说明").Style(s.FontWeight(s.Bold))
-			ui.Text("· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）").Style(muted)
-			ui.Text("· Meilisearch/Elasticsearch：全文检索").Style(muted)
-			ui.Text("· Redis/Memcached：仅缓存，全文仍走本地").Style(muted)
-			ui.Text("· AI 整理历史：v1 不含，后续版本提供").Style(muted)
+			ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
+			ui.Text(locales.HintPluginSettings()).Style(muted)
+			ui.Text(locales.HintFullText()).Style(muted)
+			ui.Text(locales.HintCache()).Style(muted)
+			ui.Text(locales.HintAI()).Style(muted)
 
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-				ui.PrimaryButton("保存通用设置").OnClick(func() { a.applySettings() })
-				ui.Button("测试当前连接").OnClick(func() {
+				ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
+				ui.Button(locales.TestConnection()).OnClick(func() {
 					a.activateBackend(strings.TrimSpace(a.backendName.Get()))
 					h := a.rt.Health(context.Background())
 					if h.OK {
-						a.setStatus("连接正常: " + a.backendName.Get())
+						a.setStatus(locales.ConnOk(a.backendName.Get()))
 					} else {
-						a.setStatus("连接失败: " + h.Detail)
+						a.setStatus(locales.ConnFail(h.Detail))
 					}
 				})
 			})
@@ -1014,21 +1030,21 @@ func main() {
 		icon := trayPNG()
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    icon,
-			ToolTip: "BeetClip（双击打开）",
+			ToolTip: locales.TrayTooltip(),
 			Menu: mygo.NewMenu([]*mygo.MenuItem{
-				{Label: "打开 BeetClip", Click: func(*mygo.MenuItem, *mygo.Window) { showMain() }},
-				{Label: "暂停捕获", Click: func(*mygo.MenuItem, *mygo.Window) {
+				{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) { showMain() }},
+				{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
 					watcher.Pause()
 					if a != nil {
 						a.paused.Set(true)
-						a.setStatus("已暂停捕获")
+						a.setStatus(locales.TrayPaused())
 					}
 				}},
-				{Label: "恢复捕获", Click: func(*mygo.MenuItem, *mygo.Window) {
+				{Label: locales.TrayResume(), Click: func(*mygo.MenuItem, *mygo.Window) {
 					watcher.Resume()
 					if a != nil {
 						a.paused.Set(false)
-						a.setStatus("已恢复捕获")
+						a.setStatus(locales.TrayResumed())
 					}
 				}},
 				mygo.Separator(),
@@ -1075,9 +1091,9 @@ func main() {
 					Parent:        win,
 					Type:          mygo.MessageQuestion,
 					Title:         "BeetClip",
-					Message:       "要如何关闭窗口？",
-					Detail:        "「最小化到托盘」继续在后台记录剪贴板；「退出程序」将完全结束应用。",
-					Buttons:       []string{"最小化到托盘", "退出程序", "取消"},
+					Message:       locales.CloseDialogTitle(),
+					Detail:        locales.CloseDialogDetail(),
+					Buttons:       []string{locales.MinimizeToTray(), locales.QuitApp(), locales.Cancel()},
 					DefaultButton: 0,
 					CancelButton:  2,
 				})
@@ -1088,7 +1104,7 @@ func main() {
 				case 0:
 					win.Hide()
 					if a != nil {
-						a.setStatus("已最小化到托盘")
+						a.setStatus(locales.MinimizedToTray())
 					}
 				case 1:
 					closeApproved.Store(true)
