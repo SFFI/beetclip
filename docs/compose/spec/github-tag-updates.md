@@ -1,6 +1,6 @@
 ---
 feature: github-tag-updates
-status: in-progress
+status: delivered
 updated: 2026-07-12
 source: feature/beetclip-v1
 ---
@@ -9,7 +9,9 @@ source: feature/beetclip-v1
 
 ## Report
 
-[Not finalized yet]
+**What was built** — MyGo Updater 接入 GitHub Release 标签（`SFFI/beetclip`）签名热更新：公钥写入 `mygo.json`、私钥仅存本机/环境变量；`DisableAutomaticChecks` 关闭后台轮询；托盘与设置页手动「检查更新」打开官方更新窗口；`build.ps1` 自动加载私钥并产出 `update-windows-amd64.json`。
+
+**Verification** — `go test -count=1 ./...` PASS；`.\build.ps1` PASS（含密钥时生成更新清单与归档）；仓库无密钥文件；独立 Review PASS（`23b8d90`）。
 
 ## [S1] Problem
 
@@ -56,11 +58,12 @@ source: feature/beetclip-v1
 
 ## Tasks
 
-- [ ] T1: 生成更新密钥对，公钥写入 mygo.json，私钥路径写入构建说明（不入库） — acceptance: `mygo.json` 含 `updates.publicKey` 与 `github: "SFFI/beetclip"`；仓库无私钥 (covers: S2.1)
-- [ ] T2: 接入 `updater.New`（DisableAutomaticChecks）+ 设置页「检查更新」+ 菜单项 — acceptance: 仅手动触发检查；启动无后台 Check (covers: S2.2)
-- [ ] T3: build.ps1 / README / CHANGELOG 支持签名构建与发布步骤 — acceptance: 文档含 keygen、私钥 env、tag 发布清单 (covers: S2.3)
-- [ ] T4: 验证 — acceptance: `go test ./...` 通过；`go tool mygo vet`/build 通过；无密钥时应用可启动且手动检查给出明确提示 (covers: S2.4)
+- [x] T1: 生成更新密钥对，公钥写入 mygo.json，私钥路径写入构建说明（不入库） — acceptance: `mygo.json` 含 `updates.publicKey` 与 `github: "SFFI/beetclip"`；仓库无私钥 (covers: S2.1)
+- [x] T2: 接入 `updater.New`（DisableAutomaticChecks）+ 设置页「检查更新」+ 菜单项 — acceptance: 仅手动触发检查；启动无后台 Check (covers: S2.2)
+- [x] T3: build.ps1 / README / CHANGELOG 支持签名构建与发布步骤 — acceptance: 文档含 keygen、私钥 env、tag 发布清单 (covers: S2.3)
+- [x] T4: 验证 — acceptance: `go test ./...` 通过；`go tool mygo vet`/build 通过；无密钥时应用可启动且手动检查给出明确提示 (covers: S2.4)
 
 ## Journey log
 
-None
+- 发布新版本时须把 CHANGELOG 条目放到对应 `## X.Y.Z` 章节（不能只留 Unreleased），更新窗口才能显示发布说明。
+- 私钥在 `%AppData%\mygo\update-keys\mygo-update.key`，`build.ps1` 自动加载；勿写入仓库。
