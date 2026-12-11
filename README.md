@@ -74,42 +74,36 @@
 
 ## 编译
 
-在 `beetclip/` 下使用自带脚本（`-trimpath` + `-s -w`，Windows 无控制台）：
+**必须用 MyGo 打包**，否则缺少 `Sqlitecore` 原生模块，启动会报  
+`Sqlitecore has no build for windows-amd64`：
 
 ```powershell
 cd beetclip
-.\build.ps1          # 产出 build\beetclip.exe 与 build\plugins\bin\*.exe
-.\build.ps1 -Clean   # 先清空再编
+.\build.ps1          # mygo build + 全部 sidecar，产物在 build\windows-amd64\
+.\build.ps1 -Clean
 ```
 
-等价手动命令：
+产物：
+- `build\windows-amd64\BeetClip.exe`（约 12MB，已含 SQLite 原生库）
+- `build\windows-amd64\plugins\bin\*.exe`
+- `build\beetclip.exe`（同主程序的副本，方便旧路径）
+
+手动等价：
 
 ```powershell
 cd beetclip
+go tool mygo build -skip-installer
+# 插件仍可用 strip 编译：
 $ld = "-H=windowsgui -s -w"
-go build -trimpath -ldflags=$ld -o build\beetclip.exe .
 foreach ($p in @("mock","meilisearch","elasticsearch","redis","memcached")) {
-  go build -trimpath -ldflags=$ld -o "plugins\bin\$p.exe" "./plugins/search/$p"
+  go build -trimpath "-ldflags=$ld" -o "plugins\bin\$p.exe" "./plugins/search/$p"
 }
 ```
 
 说明：
-- **`-s -w`**：去掉符号表与 DWARF，体积约可减 25–30%（主程序约 21MB → 15MB 量级）
-- **`-trimpath`**：路径可复现、略减体积
-- **`-H=windowsgui`**：Windows 下不弹控制台
-
-或使用 MyGo 官方打包（安装包等）：
-
-```powershell
-cd beetclip
-go tool mygo build
-```
-
-**测试：**
-
-```powershell
-go test ./...
-```
+- **不要**只用 `go build` 编主程序——不会带上 MyGo 的原生 SQLite 模块  
+- 插件 sidecar 无原生依赖，可用 `-s -w` 减体积  
+- 测试：`go test ./...`
 
 ---
 

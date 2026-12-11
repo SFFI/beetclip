@@ -1,4 +1,5 @@
-# Build BeetClip (Windows): GUI subsystem, stripped, smaller binaries.
+# Build BeetClip for Windows.
+# Production path uses `go tool mygo build` so the SQLite native module is linked.
 # Usage:  .\build.ps1
 #         .\build.ps1 -Clean
 param(
@@ -9,30 +10,42 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
 $ld = "-H=windowsgui -s -w"
-$outMain = "build\beetclip.exe"
 $plugOut = "plugins\bin"
-$copyTo  = "build\plugins\bin"
+# mygo output directory (see mygo.json "out": "build")
+$mygoOut = "build\windows-amd64"
+$mainExe = Join-Path $mygoOut "BeetClip.exe"
 
 if ($Clean) {
     Remove-Item -Recurse -Force build, $plugOut -ErrorAction SilentlyContinue
 }
 
-New-Item -ItemType Directory -Force -Path (Split-Path $outMain), $plugOut | Out-Null
+Write-Host "==> mygo build (includes Sqlitecore native module)"
+go tool mygo build -skip-installer
+if ($LASTEXITCODE -ne 0) { throw "mygo build failed" }
 
-Write-Host "==> beetclip.exe"
-go build -trimpath "-ldflags=$ld" -o $outMain .
-
+# Optional: strip again is already handled inside mygo/go; ensure GUI subsystem is set by mygo.
+Write-Host "==> plugins"
+New-Item -ItemType Directory -Force -Path $plugOut | Out-Null
 $plugins = @("mock", "meilisearch", "elasticsearch", "redis", "memcached")
 foreach ($p in $plugins) {
-    Write-Host "==> $p.exe"
     go build -trimpath "-ldflags=$ld" -o (Join-Path $plugOut "$p.exe") "./plugins/search/$p"
+    if ($LASTEXITCODE -ne 0) { throw "plugin $p failed" }
 }
 
-New-Item -ItemType Directory -Force -Path $copyTo | Out-Null
-Copy-Item (Join-Path $plugOut "*.exe") $copyTo -Force
+# Ship plugins next to the main executable
+$ship = Join-Path $mygoOut "plugins\bin"
+New-Item -ItemType Directory -Force -Path $ship | Out-Null
+Copy-Item (Join-Path $plugOut "*.exe") $ship -Force
+
+# Convenience copy at build\beetclip.exe — must include Sqlitecore.dll next to it
+Copy-Item $mainExe "build\beetclip.exe" -Force
+Copy-Item (Join-Path $mygoOut "Sqlitecore.dll") "build\" -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $mygoOut "icon.png") "build\" -Force -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "Artifacts:"
-Get-ChildItem $outMain, (Join-Path $plugOut "*.exe") | ForEach-Object {
-    "{0,10:N2} MB  {1}" -f ($_.Length / 1MB), $_.FullName
-}
+Get-ChildItem $mainExe, "build\beetclip.exe", (Join-Path $plugOut "*.exe") -ErrorAction SilentlyContinue |
+    ForEach-Object { "{0,10:N2} MB  {1}" -f ($_.Length / 1MB), $_.FullName }
+
+Write-Host ""
+Write-Host "Run: $mainExe"
