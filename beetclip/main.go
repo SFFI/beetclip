@@ -23,6 +23,7 @@ import (
 	"github.com/beetclip/beetclip/internal/dynlang"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/store"
+	"github.com/beetclip/beetclip/internal/winutil"
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
@@ -92,6 +93,8 @@ type app struct {
 	pluginDir string
 	configDir string
 	langDir   string
+	// prevFocus is the window focused before BeetClip was shown (for paste).
+	prevFocus uintptr
 }
 
 // langCandidates returns directories to load locale JSON from.
@@ -224,21 +227,48 @@ func (a *app) setStatus(msg string) {
 }
 
 // copyToClipboard writes item payload and marks self-write.
-func (a *app) copyToClipboard(it store.Item) {
+func (a *app) copyToClipboard(it store.Item) bool {
 	a.w.MarkSelfWrite()
 	if it.Kind == store.KindImage && it.ImagePath != "" {
 		data, err := os.ReadFile(it.ImagePath)
 		if err == nil {
 			if err := mygo.Clipboard.WriteImage(data); err == nil {
 				a.setStatus(locales.CopiedImage())
-				return
+				return true
 			}
 		}
 		a.setStatus(locales.ReadImageFailed())
-		return
+		return false
 	}
 	mygo.Clipboard.WriteText(it.ContentText)
 	a.setStatus(locales.Copied())
+	return true
+}
+
+// onItemClick copies the item; if the previous focus was a text input,
+// pastes into it and minimizes BeetClip to the tray.
+func (a *app) onItemClick(it store.Item) {
+	if !a.copyToClipboard(it) {
+		return
+	}
+	prev := a.prevFocus
+	if prev == 0 {
+		prev = winutil.Foreground()
+	}
+	if winutil.IsEditFocused(prev) {
+		// Brief delay so clipboard write settles before Ctrl+V.
+		go func(hwnd uintptr) {
+			time.Sleep(80 * time.Millisecond)
+			if winutil.PasteInto(hwnd) {
+				if mainWin != nil {
+					mainWin.Hide()
+				}
+				if a != nil {
+					a.setStatus(locales.MinimizedToTray())
+				}
+			}
+		}(prev)
+	}
 }
 
 func (a *app) openFavorite(it store.Item) {
@@ -673,10 +703,7 @@ func (a *app) registerHotkey() {
 	var lastErr error
 	for _, acc := range candidates {
 		err := mygo.GlobalShortcut.Register(acc, func() {
-			if win := mainWindowRef(); win != nil {
-				win.Show()
-				win.Focus()
-			}
+			showMain()
 		})
 		if err == nil {
 			registeredHotkey = acc
@@ -820,44 +847,79 @@ func (a *app) favoritesView() {
 	})
 }
 
+// --- SVG icon buttons (top-right of each history card) ---
+
+var (
+	iconCopy = ui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`))
+	iconStar = ui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`))
+	iconStarOutline = ui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`))
+	iconTrash = ui.MustParseSVG([]byte(
+		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`))
+)
+
 func (a *app) itemRow(it store.Item, showNote bool) {
+	// Whole card is clickable → copy (+ paste-to-input / tray when applicable).
 	ui.Column().Style(cardSt).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-			kind := locales.KindText()
-			if it.Kind == store.KindImage {
-				kind = locales.KindImage()
-			}
-			ui.Textf("%s · %s", kind, it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
-			if it.IsFavorite {
-				ui.Badge("已收藏")
-			}
+			// No text/image type badge — only timestamp.
+			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
+			ui.Row().Style(s.Gap(2)).Children(func() {
+				// Copy
+				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+					Children(func() {
+						ui.Icon(iconCopy).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
+					}).
+					OnClick(func() { a.copyToClipboard(it) })
+				// Favorite: outline → filled green; click toggles
+				favSVG := iconStarOutline
+				favColor := s.Palette.TextMuted
+				if it.IsFavorite {
+					favSVG = iconStar
+					favColor = s.Palette.Success
+				}
+				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+					Children(func() {
+						ui.Icon(favSVG).Style(s.FontSize(15), s.TextColor(favColor))
+					}).
+					OnClick(func() {
+						if it.IsFavorite {
+							a.unfavorite(it.ID)
+						} else {
+							a.openFavorite(it)
+						}
+					})
+				// Delete
+				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+					Children(func() {
+						ui.Icon(iconTrash).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
+					}).
+					OnClick(func() { a.deleteItem(it.ID) })
+			})
 		})
-		if it.Kind == store.KindImage && it.ThumbPath != "" {
-			// best-effort image preview
-			if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
-				ui.Image(bm).Style(s.Width(96), s.Height(96))
-			} else {
-				ui.Text(locales.ImagePlaceholder()).Style(muted)
-			}
-		} else {
-			ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
-		}
-		if showNote && it.Note != "" {
-			ui.Text(locales.NotePrefix()+it.Note).Style(muted)
-			if len(it.Tags) > 0 {
-				ui.Text(locales.TagsPrefix()+strings.Join(it.Tags, ", ")).Style(muted)
-			}
-		}
-		ui.Row().Style(s.Gap(6)).Children(func() {
-			ui.PrimaryButton(locales.Copy()).OnClick(func() { a.copyToClipboard(it) })
-			if !it.IsFavorite {
-				ui.Button("收藏").OnClick(func() { a.openFavorite(it) })
-			} else {
-				ui.Button(locales.EditNote()).OnClick(func() { a.openFavorite(it) })
-				ui.Button(locales.Unfavorite()).OnClick(func() { a.unfavorite(it.ID) })
-			}
-			ui.Button(locales.Delete()).OnClick(func() { a.deleteItem(it.ID) })
-		})
+
+		// Clickable body
+		ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(4, 0)).
+			OnClick(func() { a.onItemClick(it) }).
+			Children(func() {
+				if it.Kind == store.KindImage && it.ThumbPath != "" {
+					if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
+						ui.Image(bm).Style(s.Width(96), s.Height(96))
+					} else {
+						ui.Text(locales.ImagePlaceholder()).Style(muted)
+					}
+				} else {
+					ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
+				}
+				if showNote && it.Note != "" {
+					ui.Text(locales.NotePrefix()+it.Note).Style(muted)
+					if len(it.Tags) > 0 {
+						ui.Text(locales.TagsPrefix()+strings.Join(it.Tags, ", ")).Style(muted)
+					}
+				}
+			})
 	})
 }
 
@@ -1358,6 +1420,10 @@ func main() {
 var currentApp *app
 
 func showMain() {
+	// Remember where focus was so item-click can paste into that input.
+	if a := currentApp; a != nil {
+		a.prevFocus = winutil.Foreground()
+	}
 	if mainWin != nil {
 		mainWin.Show()
 		mainWin.Focus()
