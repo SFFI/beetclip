@@ -153,7 +153,7 @@ go tool mygo dev
 |------|----------------|----------|
 | meilisearch | 服务地址、API Key | `<用户数据>\plugin-config\meilisearch.json` |
 | elasticsearch | 服务地址、API Key | `…\elasticsearch.json` |
-| redis | 地址 | `…\redis.json` |
+| redis | 地址、用户名、密码、数据库编号 | `…\redis.json` |
 | memcached | 地址 | `…\memcached.json` |
 | mock | 备注（测试用） | `…\mock.json` |
 

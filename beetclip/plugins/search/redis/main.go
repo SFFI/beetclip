@@ -23,6 +23,9 @@ func schema() settings.Schema {
 		Title: "Redis 缓存设置",
 		Fields: []settings.Field{
 			{Key: "addr", Label: "地址", Type: "text", Placeholder: "127.0.0.1:6379", Default: "127.0.0.1:6379"},
+			{Key: "username", Label: "用户名", Type: "text", Placeholder: "ACL 用户名，可留空（传统 requirepass）", Default: ""},
+			{Key: "password", Label: "密码", Type: "password", Secret: true, Placeholder: "可留空", Default: ""},
+			{Key: "db", Label: "数据库编号", Type: "number", Placeholder: "0", Default: "0"},
 		},
 	}
 }
@@ -58,25 +61,86 @@ type response struct {
 	Error  string `json:"error,omitempty"`
 }
 
+type redisConfig struct {
+	addr     string
+	username string
+	password string
+	db       int
+}
+
 type redisClient struct {
-	addr string
+	cfg  redisConfig
 	mu   sync.Mutex
 	conn net.Conn
 	rd   *bufio.Reader
 }
 
+func configFromValues(vals map[string]string) redisConfig {
+	cfg := redisConfig{
+		addr:     firstNonEmpty(vals["addr"], "127.0.0.1:6379"),
+		username: strings.TrimSpace(vals["username"]),
+		password: vals["password"], // allow spaces in password; only trim key presence
+	}
+	db := 0
+	if s := strings.TrimSpace(vals["db"]); s != "" {
+		if n, err := strconv.Atoi(s); err == nil && n >= 0 {
+			db = n
+		}
+	}
+	cfg.db = db
+	return cfg
+}
+
+func (r *redisClient) applyConfig(cfg redisConfig) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cfg = cfg
+	if r.conn != nil {
+		r.conn.Close()
+		r.conn = nil
+		r.rd = nil
+	}
+}
+
+// connect dials and, when needed, AUTH + SELECT. Caller must not hold r.mu.
 func (r *redisClient) connect() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.conn != nil {
 		return nil
 	}
-	c, err := net.DialTimeout("tcp", r.addr, 2*time.Second)
+	cfg := r.cfg
+	c, err := net.DialTimeout("tcp", cfg.addr, 2*time.Second)
 	if err != nil {
 		return err
 	}
 	r.conn = c
 	r.rd = bufio.NewReader(c)
+
+	// AUTH: Redis 6+ ACL (user+pass) or classic requirepass (pass only).
+	if cfg.password != "" {
+		var authArgs []string
+		if cfg.username != "" {
+			authArgs = []string{"AUTH", cfg.username, cfg.password}
+		} else {
+			authArgs = []string{"AUTH", cfg.password}
+		}
+		if err := r.sendLocked(authArgs...); err != nil {
+			r.conn.Close()
+			r.conn = nil
+			r.rd = nil
+			return fmt.Errorf("AUTH: %w", err)
+		}
+	}
+	// SELECT db (skip 0 — already default)
+	if cfg.db > 0 {
+		if err := r.sendLocked("SELECT", strconv.Itoa(cfg.db)); err != nil {
+			r.conn.Close()
+			r.conn = nil
+			r.rd = nil
+			return fmt.Errorf("SELECT: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -89,6 +153,72 @@ func (r *redisClient) close() {
 	}
 }
 
+// sendLocked writes one command and reads one reply. Caller must hold r.mu
+// and r.conn/r.rd must be set.
+func (r *redisClient) sendLocked(args ...string) error {
+	var b strings.Builder
+	fmt.Fprintf(&b, "*%d\r\n", len(args))
+	for _, a := range args {
+		fmt.Fprintf(&b, "$%d\r\n%s\r\n", len(a), a)
+	}
+	if _, err := r.conn.Write([]byte(b.String())); err != nil {
+		r.conn.Close()
+		r.conn = nil
+		return err
+	}
+	line, err := r.rd.ReadString('\n')
+	if err != nil {
+		r.conn.Close()
+		r.conn = nil
+		return err
+	}
+	line = strings.TrimRight(line, "\r\n")
+	if line == "" {
+		return fmt.Errorf("empty reply")
+	}
+	if line[0] == '-' {
+		// drop bad connection so next command re-auths
+		r.conn.Close()
+		r.conn = nil
+		return fmt.Errorf("%s", line[1:])
+	}
+	// consume bulk payload if any so the stream stays aligned
+	if line[0] == '$' {
+		n, _ := strconv.Atoi(line[1:])
+		if n >= 0 {
+			buf := make([]byte, n+2)
+			if _, err := readFull(r.rd, buf); err != nil {
+				r.conn.Close()
+				r.conn = nil
+				return err
+			}
+		}
+	} else if line[0] == '*' {
+		n, _ := strconv.Atoi(line[1:])
+		for i := 0; i < n; i++ {
+			hdr, err := r.rd.ReadString('\n')
+			if err != nil {
+				r.conn.Close()
+				r.conn = nil
+				return err
+			}
+			hdr = strings.TrimRight(hdr, "\r\n")
+			if strings.HasPrefix(hdr, "$") {
+				ln, _ := strconv.Atoi(hdr[1:])
+				if ln >= 0 {
+					buf := make([]byte, ln+2)
+					if _, err := readFull(r.rd, buf); err != nil {
+						r.conn.Close()
+						r.conn = nil
+						return err
+					}
+				}
+			}
+		}
+	}
+	return nil
+}
+
 // command sends RESP array command and reads one reply (simplified).
 func (r *redisClient) command(args ...string) (string, error) {
 	if err := r.connect(); err != nil {
@@ -96,6 +226,9 @@ func (r *redisClient) command(args ...string) (string, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if r.conn == nil {
+		return "", fmt.Errorf("not connected")
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "*%d\r\n", len(args))
 	for _, a := range args {
@@ -180,8 +313,16 @@ func main() {
 	if v := os.Getenv("REDIS_ADDR"); v != "" {
 		vals["addr"] = v
 	}
-	addr := firstNonEmpty(vals["addr"], "127.0.0.1:6379")
-	rc := &redisClient{addr: addr}
+	if v := os.Getenv("REDIS_USERNAME"); v != "" {
+		vals["username"] = v
+	}
+	if v := os.Getenv("REDIS_PASSWORD"); v != "" {
+		vals["password"] = v
+	}
+	if v := os.Getenv("REDIS_DB"); v != "" {
+		vals["db"] = v
+	}
+	rc := &redisClient{cfg: configFromValues(vals)}
 
 	sc := bufio.NewScanner(os.Stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
@@ -219,13 +360,7 @@ func main() {
 				respond(response{ID: req.ID, Error: err.Error()})
 				continue
 			}
-			rc.mu.Lock()
-			if rc.conn != nil {
-				rc.conn.Close()
-				rc.conn = nil
-			}
-			rc.addr = firstNonEmpty(values["addr"], "127.0.0.1:6379")
-			rc.mu.Unlock()
+			rc.applyConfig(configFromValues(values))
 			respond(response{ID: req.ID, Result: map[string]any{"ok": true}})
 		case "Health":
 			_, err := rc.command("PING")
