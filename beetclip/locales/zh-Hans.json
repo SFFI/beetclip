@@ -145,6 +145,14 @@
     }
   },
   "language": "界面语言",
+  "reloadLanguages": "重新加载语言文件",
+  "langDir": "语言目录: {path}",
+  "@langDir": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "langReloaded": "语言文件已重新加载",
   "trayTooltip": "BeetClip（双击打开）",
   "trayOpen": "打开 BeetClip",
   "trayPause": "暂停捕获",

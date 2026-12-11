@@ -37,6 +37,13 @@ $ship = Join-Path $mygoOut "plugins\bin"
 New-Item -ItemType Directory -Force -Path $ship | Out-Null
 Copy-Item (Join-Path $plugOut "*.exe") $ship -Force
 
+# Ship locale JSON next to the exe for dynamic reload (no rebuild needed)
+$locShip = Join-Path $mygoOut "locales"
+New-Item -ItemType Directory -Force -Path $locShip | Out-Null
+Copy-Item "locales\*.json" $locShip -Force
+New-Item -ItemType Directory -Force -Path "build\locales" | Out-Null
+Copy-Item "locales\*.json" "build\locales" -Force
+
 # Convenience copy at build\beetclip.exe — must include Sqlitecore.dll next to it
 Copy-Item $mainExe "build\beetclip.exe" -Force
 Copy-Item (Join-Path $mygoOut "Sqlitecore.dll") "build\" -Force -ErrorAction SilentlyContinue

@@ -15,10 +15,12 @@ import (
 	"time"
 
 	"github.com/beetclip/beetclip/internal/capture"
+	"github.com/beetclip/beetclip/internal/dynlang"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/store"
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -73,6 +75,13 @@ type app struct {
 	imagesDir string
 	pluginDir string
 	configDir string
+	langDir   string
+}
+
+// langCandidates returns directories to load locale JSON from.
+func (a *app) langCandidates() []string {
+	exe, _ := os.Executable()
+	return dynlang.DirCandidates(exe, userDataDir())
 }
 
 // pluginField is one row in the dynamic plugin settings dialog.
@@ -812,114 +821,177 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 }
 
 func (a *app) settingsView() {
-	// Outer fills the tab area; inner ScrollView allows vertical scrolling
-	// when the window is too short to show every control.
+	// ScrollView must be the only height-constrained scroller; padding lives on
+	// the inner column so the last row can scroll fully into view.
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(0)).Children(func() {
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
-			s.Padding(16),
-			s.Gap(12),
+			s.MinHeight(0),
 		).Children(func() {
-			ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
+			ui.Column().Style(
+				s.Width(s.Fill),
+				s.Gap(14),
+				// Extra bottom room so the action buttons clear the scroll edge.
+				s.PaddingTop(4),
+				s.PaddingBottom(48),
+				s.PaddingLeft(16),
+				s.PaddingRight(16),
+			).Children(func() {
+				ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
 
-			// Language switcher (zh-Hans / en; MyGo persists SetLocale).
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text(locales.Language()).Style(muted)
-				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-					ui.Button("简体中文").Style(s.Width(110)).OnClick(func() {
-						mygo.App.SetLocale("zh-Hans")
-						a.setStatus(locales.Language() + ": 简体中文")
-					})
-					ui.Button("English").Style(s.Width(110)).OnClick(func() {
-						mygo.App.SetLocale("en")
-						a.setStatus(locales.Language() + ": English")
-					})
-				})
-			})
-
-			// Stack label above control so the recorder cannot overflow the row.
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text(locales.GlobalHotkey()).Style(muted)
-				ui.ShortcutRecorder(a.hotkeyKS).
-					Label(locales.GlobalHotkey()).
-					Placeholder(locales.ClickToRecord()).
-					OnRecording(func(recording bool) {
-						if recording {
-							if registeredHotkey != "" {
-								mygo.GlobalShortcut.Unregister(registeredHotkey)
-								registeredHotkey = ""
-							}
-							a.setStatus(locales.HotkeyRecording())
-						} else {
-							a.applyHotkeyFromRecorder()
-						}
-					}).
-					Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
-			})
-
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text(locales.HistoryLimit()).Style(muted)
-				ui.TextInput(a.limitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
-			})
-
-			ui.Text(locales.SearchBackend()).Style(s.FontWeight(s.Bold))
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(locales.Current()).Style(s.Width(80))
-				ui.Text(a.backendName).Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
-			})
-			ui.Text(locales.PluginConnHint()).Style(muted)
-
-			pluginRow := func(label, name string) {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
-					ui.Text(label).Style(s.Width(120), s.MaxWidth(s.Fill))
-					ui.Dynamic(func() {
-						running := a.activePlug.Get() == name
-						if running {
-							ui.Badge(locales.Running()).Style(s.TextColor(s.Palette.Success))
-							if name == "local" {
-								ui.Button(locales.InUse()).Disabled(true).Style(s.Width(72))
-							} else {
-								ui.Button(locales.Restart()).Style(s.Width(72)).OnClick(func() {
-									a.activateBackendForce(name, true)
+				// Language switcher — buttons from catalogs on disk / built-in.
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.Language()).Style(muted)
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+						ui.Dynamic(func() {
+							tags := a.languageTags()
+							for _, tag := range tags {
+								tag := tag
+								label := languageLabel(tag)
+								ui.Button(label).Style(s.MinWidth(110)).OnClick(func() {
+									mygo.App.SetLocale(tag)
+									a.setStatus(locales.Language() + ": " + label)
 								})
 							}
-						} else {
-							ui.Button(locales.Enable()).Style(s.Width(72)).OnClick(func() {
-								a.activateBackend(name)
-							})
-						}
-						ui.Button(locales.SettingsAction()).Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
+						})
+						ui.Button(locales.ReloadLanguages()).Style(s.MinWidth(160)).OnClick(func() {
+							a.reloadLanguages()
+						})
 					})
 				})
-			}
-			pluginRow(locales.LocalFTS(), "local")
-			pluginRow("Meilisearch", "meilisearch")
-			pluginRow("Elasticsearch", "elasticsearch")
-			pluginRow(locales.RedisCache(), "redis")
-			pluginRow("Memcached", "memcached")
-			pluginRow(locales.MockTest(), "mock")
 
-			ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
-			ui.Text(locales.HintPluginSettings()).Style(muted)
-			ui.Text(locales.HintFullText()).Style(muted)
-			ui.Text(locales.HintCache()).Style(muted)
-			ui.Text(locales.HintAI()).Style(muted)
+				// Stack label above control so the recorder cannot overflow the row.
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.GlobalHotkey()).Style(muted)
+					ui.ShortcutRecorder(a.hotkeyKS).
+						Label(locales.GlobalHotkey()).
+						Placeholder(locales.ClickToRecord()).
+						OnRecording(func(recording bool) {
+							if recording {
+								if registeredHotkey != "" {
+									mygo.GlobalShortcut.Unregister(registeredHotkey)
+									registeredHotkey = ""
+								}
+								a.setStatus(locales.HotkeyRecording())
+							} else {
+								a.applyHotkeyFromRecorder()
+							}
+						}).
+						Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
+				})
 
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-				ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
-				ui.Button(locales.TestConnection()).OnClick(func() {
-					a.activateBackend(strings.TrimSpace(a.backendName.Get()))
-					h := a.rt.Health(context.Background())
-					if h.OK {
-						a.setStatus(locales.ConnOk(a.backendName.Get()))
-					} else {
-						a.setStatus(locales.ConnFail(h.Detail))
-					}
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.HistoryLimit()).Style(muted)
+					ui.TextInput(a.limitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
+				})
+
+				ui.Text(locales.SearchBackend()).Style(s.FontWeight(s.Bold))
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Text(locales.Current()).Style(s.Width(80))
+					ui.Text(a.backendName).Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
+				})
+				ui.Text(locales.PluginConnHint()).Style(muted)
+
+				pluginRow := func(label, name string) {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
+						ui.Text(label).Style(s.Width(120), s.MaxWidth(s.Fill))
+						ui.Dynamic(func() {
+							running := a.activePlug.Get() == name
+							if running {
+								ui.Badge(locales.Running()).Style(s.TextColor(s.Palette.Success))
+								if name == "local" {
+									ui.Button(locales.InUse()).Disabled(true).Style(s.Width(72))
+								} else {
+									ui.Button(locales.Restart()).Style(s.Width(72)).OnClick(func() {
+										a.activateBackendForce(name, true)
+									})
+								}
+							} else {
+								ui.Button(locales.Enable()).Style(s.Width(72)).OnClick(func() {
+									a.activateBackend(name)
+								})
+							}
+							ui.Button(locales.SettingsAction()).Style(s.Width(88)).OnClick(func() { a.openPluginSettings(name) })
+						})
+					})
+				}
+				pluginRow(locales.LocalFTS(), "local")
+				pluginRow("Meilisearch", "meilisearch")
+				pluginRow("Elasticsearch", "elasticsearch")
+				pluginRow(locales.RedisCache(), "redis")
+				pluginRow("Memcached", "memcached")
+				pluginRow(locales.MockTest(), "mock")
+
+				ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
+				ui.Text(locales.HintPluginSettings()).Style(muted)
+				ui.Text(locales.HintFullText()).Style(muted)
+				ui.Text(locales.HintCache()).Style(muted)
+				ui.Text(locales.HintAI()).Style(muted)
+
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
+					ui.Button(locales.TestConnection()).OnClick(func() {
+						a.activateBackend(strings.TrimSpace(a.backendName.Get()))
+						h := a.rt.Health(context.Background())
+						if h.OK {
+							a.setStatus(locales.ConnOk(a.backendName.Get()))
+						} else {
+							a.setStatus(locales.ConnFail(h.Detail))
+						}
+					})
 				})
 			})
 		})
 	})
+}
+
+// languageTags lists locales available at runtime (disk override + built-ins).
+func (a *app) languageTags() []string {
+	seen := map[string]bool{}
+	var tags []string
+	add := func(t string) {
+		if t == "" || seen[t] {
+			return
+		}
+		seen[t] = true
+		tags = append(tags, t)
+	}
+	for _, t := range mygo.App.Languages() {
+		add(t)
+	}
+	if a.langDir != "" {
+		if disk, err := dynlang.Tags(a.langDir); err == nil {
+			for _, t := range disk {
+				add(t)
+			}
+		}
+	}
+	// Always offer the two shipped languages even if App.Languages is empty.
+	add("zh-Hans")
+	add("en")
+	return tags
+}
+
+func languageLabel(tag string) string {
+	if n := i18n.Autonym(tag); n != "" {
+		return n
+	}
+	return tag
+}
+
+func (a *app) reloadLanguages() {
+	cat, dir, err := dynlang.Load(a.langCandidates(), "zh-Hans")
+	if err != nil || cat == nil {
+		a.setStatus(locales.LangReloaded() + " (embedded)")
+		return
+	}
+	locales.Catalog = cat
+	i18n.Register(cat)
+	if dir != "" {
+		a.langDir = dir
+	}
+	a.setStatus(locales.LangDir(a.langDir))
 }
 
 func mustRead(p string) []byte {
@@ -964,6 +1036,15 @@ func handleTrayClick() {
 }
 
 func main() {
+	// Prefer locale JSON on disk over the embedded catalog (hot-reloadable).
+	if exe, err := os.Executable(); err == nil {
+		if cat, dir, err := dynlang.Load(dynlang.DirCandidates(exe, userDataDir()), "zh-Hans"); err == nil && cat != nil {
+			locales.Catalog = cat
+			i18n.Register(cat)
+			log.Printf("i18n: loaded catalogs from %s", dir)
+		}
+	}
+
 	dataDir := userDataDir()
 	imagesDir := filepath.Join(dataDir, "images")
 	pluginDir := filepath.Join(dataDir, "plugins", "search")

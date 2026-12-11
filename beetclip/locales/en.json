@@ -145,6 +145,14 @@
     }
   },
   "language": "Language",
+  "reloadLanguages": "Reload language files",
+  "langDir": "Language folder: {path}",
+  "@langDir": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "langReloaded": "Language files reloaded",
   "trayTooltip": "BeetClip (double-click to open)",
   "trayOpen": "Open BeetClip",
   "trayPause": "Pause capture",

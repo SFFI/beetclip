@@ -52,9 +52,10 @@
 
 - 配置：`mygo.json` → `"i18n": { "dir": "locales", "source": "zh-Hans" }`
 - 生成代码：`go tool mygo generate` → `locales/catalog_gen.go`（类型安全的 `locales.Xxx()`）
-- **切换**：设置 → 通用 → **界面语言** → 简体中文 / English（调用 `mygo.App.SetLocale`，会持久化）
+- **切换**：设置 → 通用 → **界面语言**（调用 `mygo.App.SetLocale`，会持久化）
+- **动态加载**：启动时优先读取 exe 旁的 `locales/*.json`（或用户数据目录 `locales/`）；改 JSON 后点 **「重新加载语言文件」** 即可生效，**无需重新编译**。构建脚本会把 JSON 拷到产物目录。
 - 校验：`go tool mygo i18n check`
-- 新增语言：在 `locales/` 增加 `ja.json` 等（键与源语言一致），再 `go tool mygo generate`，并在设置页加上对应按钮
+- 新增语言：把 `ja.json` 放进 `locales/`（键与源语言一致）→ 可选 `go tool mygo generate` 更新内嵌默认 → 运行时点重新加载即可出现在语言按钮中
 
 ---
 

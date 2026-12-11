@@ -994,6 +994,42 @@ func (msgs Messages) Language() string {
 	return Catalog.Format(msgs.locale, "language", nil)
 }
 
+// ReloadLanguages says "重新加载语言文件"
+// in the language the app shows.
+func ReloadLanguages() string {
+	return i18n.Say(func(l string) string { return In(l).ReloadLanguages() })
+}
+
+// ReloadLanguages says "重新加载语言文件"
+// in the language of msgs.
+func (msgs Messages) ReloadLanguages() string {
+	return Catalog.Format(msgs.locale, "reloadLanguages", nil)
+}
+
+// LangDir says "语言目录: {path}"
+// in the language the app shows.
+func LangDir(path string) string {
+	return i18n.Say(func(l string) string { return In(l).LangDir(path) })
+}
+
+// LangDir says "语言目录: {path}"
+// in the language of msgs.
+func (msgs Messages) LangDir(path string) string {
+	return Catalog.Format(msgs.locale, "langDir", map[string]any{"path": path})
+}
+
+// LangReloaded says "语言文件已重新加载"
+// in the language the app shows.
+func LangReloaded() string {
+	return i18n.Say(func(l string) string { return In(l).LangReloaded() })
+}
+
+// LangReloaded says "语言文件已重新加载"
+// in the language of msgs.
+func (msgs Messages) LangReloaded() string {
+	return Catalog.Format(msgs.locale, "langReloaded", nil)
+}
+
 // TrayTooltip says "BeetClip（双击打开）"
 // in the language the app shows.
 func TrayTooltip() string {
