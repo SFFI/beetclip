@@ -1125,36 +1125,43 @@ func (a *app) settingsView() {
 					})
 				})
 
-				// Stack label above control. Custom capture so Ctrl+` works
-				// (MyGo ShortcutRecorder rejects KeyBackquote).
+				// Custom capture so Ctrl+` works (MyGo ShortcutRecorder rejects
+				// KeyBackquote). Label must be a func() string — not func()().
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.GlobalHotkey()).Style(muted)
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-						ui.ButtonBase().Style(
-							s.Width(s.Fill),
-							s.Padding(8, 10),
-							s.Radius(6),
-							s.BorderWidth(1),
-							s.BorderColor(s.Palette.Border),
-						).Label(func() string {
-							if a.hkRecording.Get() {
-								return locales.HotkeyRecording()
-							}
-							hk := a.hotkey.Get()
-							if hk == "" {
-								return locales.ClickToRecord()
-							}
-							return hk
-						}()).OnClick(func() {
-							a.hkRecording.Set(true)
-							if registeredHotkey != "" {
-								mygo.GlobalShortcut.Unregister(registeredHotkey)
-								registeredHotkey = ""
-							}
-							a.setStatus(locales.HotkeyRecording())
-						}).OnKey(func(e ui.KeyEvent) bool {
-							return a.captureHotkey(e)
-						})
+						ui.ButtonBase().
+							Label(func() string {
+								if a.hkRecording.Get() {
+									return locales.HotkeyRecording()
+								}
+								hk := a.hotkey.Get()
+								if hk == "" {
+									return locales.ClickToRecord()
+								}
+								return hk
+							}).
+							Style(
+								s.Width(s.Fill),
+								s.MinWidth(200),
+								s.Padding(10, 12),
+								s.Radius(6),
+								s.BorderWidth(1),
+								s.BorderColor(s.Palette.Border),
+								s.Background(s.Palette.Surface),
+								s.TextAlign(s.Start),
+							).
+							OnClick(func() {
+								a.hkRecording.Set(true)
+								if registeredHotkey != "" {
+									mygo.GlobalShortcut.Unregister(registeredHotkey)
+									registeredHotkey = ""
+								}
+								a.setStatus(locales.HotkeyRecording())
+							}).
+							OnKey(func(e ui.KeyEvent) bool {
+								return a.captureHotkey(e)
+							})
 					})
 				})
 
