@@ -3,3 +3,7 @@
 mygo_windows_*.syso
 
 /plugins/bin/
+
+mygo.json.bak
+.build.update-*
+/*.raw
