@@ -1367,12 +1367,22 @@ var (
 	closeDialogOpen atomic.Bool
 	trayInst       *mygo.Tray
 
-	trayClickMu    sync.Mutex
-	trayClickTimer *time.Timer
-	trayQuitting   atomic.Bool
+	trayClickMu     sync.Mutex
+	trayClickTimer  *time.Timer
+	trayQuitting    atomic.Bool
+	trayMenuUntilMS atomic.Int64
 )
 
 func mainWindowRef() *mygo.Window { return mainWin }
+
+// suppressTrayClicks ignores left-click handling until now+d (right-click / menu open).
+func suppressTrayClicks(d time.Duration) {
+	trayMenuUntilMS.Store(time.Now().Add(d).UnixMilli())
+}
+
+func trayClickSuppressed() bool {
+	return time.Now().UnixMilli() < trayMenuUntilMS.Load()
+}
 
 // cancelTrayClickTimer drops a pending single-click menu timer so selecting a
 // menu item (or right-click) cannot PopUpMenu again afterward.
@@ -1385,26 +1395,29 @@ func cancelTrayClickTimer() {
 	trayClickMu.Unlock()
 }
 
-// handleTrayClick implements single-click menu / double-click open on the tray icon.
+// handleTrayClick: left-click only (single → menu after delay, double → open).
+// Right-click uses OnRightClick; system Menu-on-click is disabled to avoid double popup.
 func handleTrayClick() {
-	if trayQuitting.Load() {
+	if trayQuitting.Load() || trayClickSuppressed() {
 		return
 	}
 	trayClickMu.Lock()
 	defer trayClickMu.Unlock()
+	// Re-check after acquiring lock (right-click may have just suppressed).
+	if trayQuitting.Load() || trayClickSuppressed() {
+		return
+	}
 	if trayClickTimer != nil {
-		// Second click within the window → open the app.
 		trayClickTimer.Stop()
 		trayClickTimer = nil
 		showMain()
 		return
 	}
-	// First click: wait briefly; if no second click, show the tray menu.
 	trayClickTimer = time.AfterFunc(350*time.Millisecond, func() {
 		trayClickMu.Lock()
 		trayClickTimer = nil
 		trayClickMu.Unlock()
-		if trayQuitting.Load() {
+		if trayQuitting.Load() || trayClickSuppressed() {
 			return
 		}
 		if trayInst != nil {
@@ -1507,53 +1520,61 @@ func main() {
 	}
 
 	mygo.App.WhenReady(func() {
-		// tray
+		// tray — do NOT set TrayOptions.Menu (system would also popup on click,
+		// stacking with our PopUpMenu → double menu). Attach menu explicitly.
 		icon := trayPNG()
+		menu := mygo.NewMenu([]*mygo.MenuItem{
+			{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				suppressTrayClicks(2 * time.Second)
+				showMain()
+			}},
+			{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				suppressTrayClicks(2 * time.Second)
+				updater.CheckForUpdates()
+			}},
+			{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				suppressTrayClicks(2 * time.Second)
+				watcher.Pause()
+				if a != nil {
+					a.paused.Set(true)
+					a.setStatus(locales.TrayPaused())
+				}
+			}},
+			{Label: locales.TrayResume(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				suppressTrayClicks(2 * time.Second)
+				watcher.Resume()
+				if a != nil {
+					a.paused.Set(false)
+					a.setStatus(locales.TrayResumed())
+				}
+			}},
+			mygo.Separator(),
+			{
+				Label: locales.QuitApp(),
+				Click: func(*mygo.MenuItem, *mygo.Window) {
+					cancelTrayClickTimer()
+					suppressTrayClicks(10 * time.Second)
+					trayQuitting.Store(true)
+					closeApproved.Store(true)
+					mygo.App.Quit()
+				},
+			},
+		})
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    icon,
 			ToolTip: locales.TrayTooltip(),
-			Menu: mygo.NewMenu([]*mygo.MenuItem{
-				{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) { showMain() }},
-				{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
-					updater.CheckForUpdates()
-				}},
-				{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
-					watcher.Pause()
-					if a != nil {
-						a.paused.Set(true)
-						a.setStatus(locales.TrayPaused())
-					}
-				}},
-				{Label: locales.TrayResume(), Click: func(*mygo.MenuItem, *mygo.Window) {
-					watcher.Resume()
-					if a != nil {
-						a.paused.Set(false)
-						a.setStatus(locales.TrayResumed())
-					}
-				}},
-				mygo.Separator(),
-				{
-					Label: locales.QuitApp(),
-					Click: func(*mygo.MenuItem, *mygo.Window) {
-						// Cancel pending tray timers so the menu cannot re-open
-						// while Quit runs (first click used to only reopen menu).
-						cancelTrayClickTimer()
-						trayQuitting.Store(true)
-						closeApproved.Store(true)
-						mygo.App.Quit()
-					},
-				},
-			}),
 		})
 		if err != nil {
 			log.Println("tray:", err)
 		} else {
+			tray.SetMenu(menu)
 			trayInst = tray
-			// Left click: single → menu, double → open window.
+			// Left click: single → delayed menu, double → open window.
 			tray.OnClick(func() { handleTrayClick() })
-			// Right click: always show menu immediately (cancel left-click timer).
+			// Right click: menu only (suppress left-click timer so it cannot re-open).
 			tray.OnRightClick(func() {
 				cancelTrayClickTimer()
+				suppressTrayClicks(3 * time.Second)
 				if trayInst != nil {
 					trayInst.PopUpMenu()
 				}
