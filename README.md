@@ -179,7 +179,22 @@ foreach ($p in @("mock","meilisearch","elasticsearch","redis","memcached")) {
 
 **单实例**：再次启动只会唤起已运行窗口。  
 
-**开机自启**：设置 → 通用 → **开机自启动**（当前用户登录项；任务管理器「启动」可再关闭）。
+**开机自启**：设置 → 通用 → **开机自启动**（当前用户登录项；任务管理器「启动」可再关闭）。  
+**关闭按钮**：设置里点选「询问 / 托盘 / 退出」后**立即保存**，无需再点保存按钮。
+
+### config.yaml
+
+程序启动时读取 **exe 同目录** 或 **用户数据目录** 下的 `config.yaml`（模板见 `beetclip/config.yaml`）：
+
+```yaml
+open_at_login: false
+close_action: ask   # ask | tray | quit
+hotkey: "Ctrl+Shift+V"
+history_limit: 500
+search_backend: local
+```
+
+文件中的值会写入内置设置；之后在 UI 里修改并保存会覆盖数据库。
 
 **快捷键**：设置里点击录制框后按下组合键（含 **Ctrl+`** 等；需 Ctrl/Alt/Super 或 F1–F12）。  
 说明：MyGo `ShortcutRecorder` 不识别反引号， BeetClip 已改为自定义录制以支持 `Ctrl+\``。

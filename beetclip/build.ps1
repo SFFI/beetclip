@@ -56,6 +56,12 @@ Copy-Item "locales\*.json" $locShip -Force
 New-Item -ItemType Directory -Force -Path "build\locales" | Out-Null
 Copy-Item "locales\*.json" "build\locales" -Force
 
+# Optional config.yaml template next to the exe
+if (Test-Path "config.yaml") {
+    Copy-Item "config.yaml" (Join-Path $mygoOut "config.yaml") -Force
+    Copy-Item "config.yaml" "build\config.yaml" -Force
+}
+
 # Convenience copy at build\beetclip.exe — must include Sqlitecore.dll next to it
 Copy-Item $mainExe "build\beetclip.exe" -Force
 Copy-Item (Join-Path $mygoOut "Sqlitecore.dll") "build\" -Force -ErrorAction SilentlyContinue

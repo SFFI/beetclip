@@ -20,6 +20,7 @@ import (
 	xdraw "golang.org/x/image/draw"
 
 	"github.com/beetclip/beetclip/internal/capture"
+	"github.com/beetclip/beetclip/internal/configload"
 	"github.com/beetclip/beetclip/internal/dynlang"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/store"
@@ -398,6 +399,37 @@ func boolSetting(b bool) string {
 		return "1"
 	}
 	return "0"
+}
+
+// applyConfigYAML loads config.yaml (exe dir or user data) and overlays values
+// onto the settings store before the UI is built.
+func applyConfigYAML(st *store.Store) {
+	exe, _ := os.Executable()
+	f, path, err := configload.Load(configload.Paths(exe, userDataDir()))
+	if err != nil {
+		log.Println("config.yaml:", err)
+		return
+	}
+	if f == nil {
+		return
+	}
+	log.Printf("config.yaml: loaded %s", path)
+	ctx := context.Background()
+	if f.CloseAction != "" {
+		_ = st.SetSetting(ctx, settingCloseAction, configload.NormalizeCloseAction(f.CloseAction))
+	}
+	if f.OpenAtLogin != nil {
+		_ = st.SetSetting(ctx, settingOpenLogin, boolSetting(*f.OpenAtLogin))
+	}
+	if strings.TrimSpace(f.Hotkey) != "" {
+		_ = st.SetSetting(ctx, settingHotkey, strings.TrimSpace(f.Hotkey))
+	}
+	if f.HistoryLimit > 0 {
+		_ = st.SetSetting(ctx, settingLimit, strconv.Itoa(f.HistoryLimit))
+	}
+	if strings.TrimSpace(f.SearchBackend) != "" {
+		_ = st.SetSetting(ctx, settingBackend, strings.TrimSpace(f.SearchBackend))
+	}
 }
 
 // sidecarEnv only points plugins at the shared config directory; each plugin
@@ -1118,9 +1150,29 @@ func (a *app) settingsView() {
 					})
 				})
 
-				// Login item
+				// Login item — save immediately when the switch changes.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.OpenAtLogin()).Style(muted)
+					loginInit := false
+					ui.Watch(func() bool { return a.openLogin.Get() }, func(v, prev bool) {
+						if !loginInit {
+							loginInit = true
+							return
+						}
+						if v == prev {
+							return
+						}
+						ctx := context.Background()
+						_ = a.st.SetSetting(ctx, settingOpenLogin, boolSetting(v))
+						if err := mygo.App.SetOpenAtLogin(v); err != nil {
+							log.Println("SetOpenAtLogin:", err)
+							a.setStatus("开机自启设置失败: " + err.Error())
+							a.openLogin.Set(mygo.App.OpenAtLogin())
+							_ = a.st.SetSetting(ctx, settingOpenLogin, boolSetting(mygo.App.OpenAtLogin()))
+							return
+						}
+						a.setStatus(locales.SettingsSaved())
+					})
 					ui.Switch(a.openLogin, locales.OpenAtLogin())
 				})
 
@@ -1142,6 +1194,9 @@ func (a *app) settingsView() {
 							}
 							btn.OnClick(func() {
 								a.closeAction.Set(mode)
+								// Persist immediately (not only on 保存通用设置).
+								_ = a.st.SetSetting(context.Background(), settingCloseAction, mode)
+								a.setStatus(locales.SettingsSaved())
 							})
 						}
 						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
@@ -1314,12 +1369,27 @@ var (
 
 	trayClickMu    sync.Mutex
 	trayClickTimer *time.Timer
+	trayQuitting   atomic.Bool
 )
 
 func mainWindowRef() *mygo.Window { return mainWin }
 
+// cancelTrayClickTimer drops a pending single-click menu timer so selecting a
+// menu item (or right-click) cannot PopUpMenu again afterward.
+func cancelTrayClickTimer() {
+	trayClickMu.Lock()
+	if trayClickTimer != nil {
+		trayClickTimer.Stop()
+		trayClickTimer = nil
+	}
+	trayClickMu.Unlock()
+}
+
 // handleTrayClick implements single-click menu / double-click open on the tray icon.
 func handleTrayClick() {
+	if trayQuitting.Load() {
+		return
+	}
 	trayClickMu.Lock()
 	defer trayClickMu.Unlock()
 	if trayClickTimer != nil {
@@ -1334,6 +1404,9 @@ func handleTrayClick() {
 		trayClickMu.Lock()
 		trayClickTimer = nil
 		trayClickMu.Unlock()
+		if trayQuitting.Load() {
+			return
+		}
 		if trayInst != nil {
 			trayInst.PopUpMenu()
 		}
@@ -1389,6 +1462,9 @@ func main() {
 	}
 	local := search.NewLocal(st)
 	rt := search.NewRouter(local)
+
+	// Optional config.yaml: loaded at init; values written into settings store.
+	applyConfigYAML(st)
 
 	// discover sidecar binaries: install-relative, repo plugins/bin, user data plugins/search
 	pluginDir = firstExistingDir(
@@ -1459,7 +1535,10 @@ func main() {
 				{
 					Label: locales.QuitApp(),
 					Click: func(*mygo.MenuItem, *mygo.Window) {
-						// Bypass window OnClose ask/tray logic for explicit quit.
+						// Cancel pending tray timers so the menu cannot re-open
+						// while Quit runs (first click used to only reopen menu).
+						cancelTrayClickTimer()
+						trayQuitting.Store(true)
 						closeApproved.Store(true)
 						mygo.App.Quit()
 					},
@@ -1472,8 +1551,9 @@ func main() {
 			trayInst = tray
 			// Left click: single → menu, double → open window.
 			tray.OnClick(func() { handleTrayClick() })
-			// Right click: always show menu immediately.
+			// Right click: always show menu immediately (cancel left-click timer).
 			tray.OnRightClick(func() {
+				cancelTrayClickTimer()
 				if trayInst != nil {
 					trayInst.PopUpMenu()
 				}
@@ -1554,9 +1634,18 @@ func main() {
 		watcher.Start()
 		a.registerHotkey()
 		a.refresh()
-		// Sync login-item switch with the OS once the app loop runs.
+		// Reconcile login item with the OS without clobbering a saved "on"
+		// when SetOpenAtLogin has not been applied yet on this machine.
 		if a != nil && a.openLogin != nil {
-			a.openLogin.Set(mygo.App.OpenAtLogin())
+			if a.openLogin.Get() && !mygo.App.OpenAtLogin() {
+				if err := mygo.App.SetOpenAtLogin(true); err != nil {
+					log.Println("re-apply SetOpenAtLogin:", err)
+				}
+			}
+			if !a.openLogin.Get() && mygo.App.OpenAtLogin() {
+				a.openLogin.Set(true)
+				_ = a.st.SetSetting(context.Background(), settingOpenLogin, "1")
+			}
 		}
 
 		// periodic light refresh

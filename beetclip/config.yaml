@@ -1,0 +1,18 @@
+# BeetClip config.yaml — 位于 exe 同目录或用户数据目录，程序启动时加载。
+# 本文件中的键会覆盖写入内置设置（SQLite）；界面里再保存会更新数据库。
+# 所有字段均可省略。
+
+# 开机自启动: true / false
+open_at_login: false
+
+# 关闭按钮行为: ask | tray | quit
+close_action: ask
+
+# 全局快捷键（需含 Ctrl/Alt/Super，或 F1–F12）
+hotkey: "Ctrl+Shift+V"
+
+# 历史条数上限
+history_limit: 500
+
+# 默认检索后端: local | meilisearch | elasticsearch | redis | memcached | mock
+search_backend: local
