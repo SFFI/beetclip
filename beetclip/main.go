@@ -1390,6 +1390,28 @@ var (
 
 func mainWindowRef() *mygo.Window { return mainWin }
 
+// quitFromTray tears down tray/menu and exits. Fallback Exit(0) if Quit hangs
+// on window OnClose (first click used to appear to do nothing).
+func quitFromTray() {
+	if trayQuitting.Swap(true) {
+		return // already quitting
+	}
+	cancelTrayClickTimer()
+	suppressTrayClicks(30 * time.Second)
+	closeApproved.Store(true)
+	// Remove tray first so the menu cannot reopen while quitting.
+	if trayInst != nil {
+		trayInst.Destroy()
+		trayInst = nil
+	}
+	mygo.App.Quit()
+	go func() {
+		time.Sleep(700 * time.Millisecond)
+		// Still alive → force terminate without further quit events.
+		mygo.App.Exit(0)
+	}()
+}
+
 // suppressTrayClicks ignores left-click handling until now+d (right-click / menu open).
 func suppressTrayClicks(d time.Duration) {
 	trayMenuUntilMS.Store(time.Now().Add(d).UnixMilli())
@@ -1567,11 +1589,7 @@ func main() {
 			{
 				Label: locales.QuitApp(),
 				Click: func(*mygo.MenuItem, *mygo.Window) {
-					cancelTrayClickTimer()
-					suppressTrayClicks(10 * time.Second)
-					trayQuitting.Store(true)
-					closeApproved.Store(true)
-					mygo.App.Quit()
+					quitFromTray()
 				},
 			},
 		})
@@ -1624,10 +1642,8 @@ func main() {
 				}
 				return
 			case closeQuit:
-				// Allow this close, then quit so tray/sidecars shut down.
+				// Allow this window close; Quit is driven by tray/OS or after.
 				closeApproved.Store(true)
-				e.PreventDefault()
-				mygo.App.Quit()
 				return
 			default: // ask
 				e.PreventDefault()
