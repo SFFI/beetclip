@@ -742,6 +742,18 @@ func (msgs Messages) HistoryLimit() string {
 	return Catalog.Format(msgs.locale, "historyLimit", nil)
 }
 
+// OpenAtLogin says "开机自启动"
+// in the language the app shows.
+func OpenAtLogin() string {
+	return i18n.Say(func(l string) string { return In(l).OpenAtLogin() })
+}
+
+// OpenAtLogin says "开机自启动"
+// in the language of msgs.
+func (msgs Messages) OpenAtLogin() string {
+	return Catalog.Format(msgs.locale, "openAtLogin", nil)
+}
+
 // SearchBackend says "检索后端"
 // in the language the app shows.
 func SearchBackend() string {

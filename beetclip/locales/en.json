@@ -114,6 +114,7 @@
   "globalHotkey": "Global hotkey",
   "clickToRecord": "Click to record shortcut",
   "historyLimit": "History limit",
+  "openAtLogin": "Start at login",
   "searchBackend": "Search backend",
   "otherPlugins": "Other plugins / switch…",
   "current": "Current",

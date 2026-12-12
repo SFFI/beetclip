@@ -177,6 +177,21 @@ foreach ($p in @("mock","meilisearch","elasticsearch","redis","memcached")) {
 2. **双击**图标或按 `Ctrl+Shift+V` 打开主窗口  
 3. 复制一段文本，在「历史」中确认已记录  
 
+**单实例**：再次启动只会唤起已运行窗口。  
+
+**开机自启**：设置 → 通用 → **开机自启动**（当前用户登录项；任务管理器「启动」可再关闭）。
+
+**快捷键**：设置里点击录制框后按下组合键（含 **Ctrl+`** 等；需 Ctrl/Alt/Super 或 F1–F12）。  
+说明：MyGo `ShortcutRecorder` 不识别反引号， BeetClip 已改为自定义录制以支持 `Ctrl+\``。
+
+### SmartScreen（未签名应用）
+
+他人电脑上可能提示「Microsoft Defender SmartScreen 阻止了无法识别的应用启动」。  
+这是 Windows 对**无代码签名**程序的机制，**应用代码无法彻底消除**。可选：
+
+1. 提示时点 **「更多信息」→「仍要运行」**  
+2. 对外分发：购买 **OV/EV 代码签名证书** 对 exe 签名  
+
 开发热重载：
 
 ```powershell

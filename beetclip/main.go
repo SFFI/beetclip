@@ -43,6 +43,9 @@ const (
 	settingRedis      = "redis_addr"
 	settingMemcache   = "memcached_addr"
 	settingCloseAction = "close_action"
+	settingOpenLogin   = "open_at_login"
+	settingTab         = "ui_tab"
+	settingPluginsOpen = "ui_plugins_open"
 )
 
 // Close-button actions.
@@ -72,6 +75,8 @@ type app struct {
 	limitStr    *ui.Signal[string]
 	closeAction *ui.Signal[string] // ask | tray | quit
 	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
+	openLogin   *ui.Signal[bool]   // start at login
+	hkRecording *ui.Signal[bool]   // custom hotkey capture (supports Ctrl+`)
 
 	// favorite editor
 	favOpen      *ui.Signal[bool]
@@ -138,6 +143,22 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 	default:
 		closeAct = closeAsk
 	}
+	tabN := 0
+	if v, _ := st.GetSetting(ctx, settingTab); v == "1" || v == "2" {
+		if n, err := strconv.Atoi(v); err == nil {
+			tabN = n
+		}
+	}
+	pluginsOpen := false
+	if v, _ := st.GetSetting(ctx, settingPluginsOpen); v == "1" {
+		pluginsOpen = true
+	}
+	// Prefer stored preference; sync from OS when the app is ready (avoid
+	// blocking in unit tests where the main loop is not running).
+	openLogin := false
+	if v, _ := st.GetSetting(ctx, settingOpenLogin); v == "1" {
+		openLogin = true
+	}
 
 	var ks ui.KeyShortcut
 	if parsed, err := ui.ParseKeyShortcut(hk); err == nil {
@@ -151,7 +172,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		st:           st,
 		rt:           rt,
 		w:            w,
-		tab:          ui.NewSignal(0),
+		tab:          ui.NewSignal(tabN),
 		query:        ui.NewSignal(""),
 		items:        ui.NewStore([]store.Item{}),
 		favorites:    ui.NewStore([]store.Item{}),
@@ -163,7 +184,9 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		activePlug:   ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:     ui.NewSignal(limit),
 		closeAction:  ui.NewSignal(closeAct),
-		pluginsOpen:  ui.NewSignal(false),
+		pluginsOpen:  ui.NewSignal(pluginsOpen),
+		openLogin:    ui.NewSignal(openLogin),
+		hkRecording:  ui.NewSignal(false),
 		favOpen:      ui.NewSignal(false),
 		favItemID:    ui.NewSignal(""),
 		favNote:      ui.NewSignal(""),
@@ -347,9 +370,34 @@ func (a *app) applySettings() {
 		ca = closeAsk
 	}
 	_ = a.st.SetSetting(ctx, settingCloseAction, ca)
+	// UI selections restored on next launch.
+	_ = a.st.SetSetting(ctx, settingTab, strconv.Itoa(a.tab.Get()))
+	if a.pluginsOpen.Get() {
+		_ = a.st.SetSetting(ctx, settingPluginsOpen, "1")
+	} else {
+		_ = a.st.SetSetting(ctx, settingPluginsOpen, "0")
+	}
+	// Login item
+	wantLogin := a.openLogin.Get()
+	_ = a.st.SetSetting(ctx, settingOpenLogin, boolSetting(wantLogin))
+	if err := mygo.App.SetOpenAtLogin(wantLogin); err != nil {
+		log.Println("SetOpenAtLogin:", err)
+		a.setStatus("开机自启设置失败: " + err.Error())
+		// resync switch with system reality
+		a.openLogin.Set(mygo.App.OpenAtLogin())
+		_ = a.st.SetSetting(ctx, settingOpenLogin, boolSetting(mygo.App.OpenAtLogin()))
+	}
+
 	a.setStatus(locales.SettingsSaved())
 	a.registerHotkey()
 	a.activateBackend(backend)
+}
+
+func boolSetting(b bool) string {
+	if b {
+		return "1"
+	}
+	return "0"
 }
 
 // sidecarEnv only points plugins at the shared config directory; each plugin
@@ -685,6 +733,78 @@ func (a *app) applyHotkeyFromRecorder() {
 	a.registerHotkey()
 }
 
+// formatAccelerator builds a GlobalShortcut accelerator string, including keys
+// MyGo's keyName omits (e.g. backquote / Ctrl+`).
+func formatAccelerator(mods ui.Modifiers, key ui.Key) string {
+	if ks := (ui.KeyShortcut{Mods: mods, Key: key}); ks.Accelerator() != "" {
+		return ks.Accelerator()
+	}
+	var parts []string
+	if mods&ui.Super != 0 {
+		parts = append(parts, "Super")
+	}
+	if mods&ui.Ctrl != 0 {
+		parts = append(parts, "Ctrl")
+	}
+	if mods&ui.Alt != 0 {
+		parts = append(parts, "Alt")
+	}
+	if mods&ui.Shift != 0 {
+		parts = append(parts, "Shift")
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	var keyPart string
+	switch key {
+	case ui.KeyBackquote:
+		keyPart = "`"
+	case ui.KeyBracketLeft:
+		keyPart = "["
+	case ui.KeyBracketRight:
+		keyPart = "]"
+	case ui.KeyBackslash:
+		keyPart = "\\"
+	case ui.KeySemicolon:
+		keyPart = ";"
+	case ui.KeyQuote:
+		keyPart = "'"
+	default:
+		return ""
+	}
+	return strings.Join(append(parts, keyPart), "+")
+}
+
+// captureHotkey handles keys while recording a new global shortcut.
+func (a *app) captureHotkey(e ui.KeyEvent) bool {
+	if !a.hkRecording.Get() {
+		return false
+	}
+	if e.Key == ui.KeyUnknown {
+		return true // modifier only
+	}
+	if e.Key == ui.KeyEscape {
+		a.hkRecording.Set(false)
+		a.setStatus(locales.HotkeyUnset())
+		return true
+	}
+	// Need Ctrl/Alt/Super, or a function key (no shift-only).
+	hasMod := e.Mods&(ui.Ctrl|ui.Alt|ui.Super) != 0
+	isF := e.Key >= ui.KeyF1 && e.Key <= ui.KeyF12
+	if !hasMod && !isF {
+		return true
+	}
+	acc := formatAccelerator(e.Mods, e.Key)
+	if acc == "" {
+		return true
+	}
+	a.hkRecording.Set(false)
+	a.hotkey.Set(acc)
+	_ = a.st.SetSetting(context.Background(), settingHotkey, acc)
+	a.registerHotkey()
+	return true
+}
+
 func (a *app) registerHotkey() {
 	hk := strings.TrimSpace(a.hotkey.Get())
 	if registeredHotkey != "" {
@@ -965,24 +1085,43 @@ func (a *app) settingsView() {
 					})
 				})
 
-				// Stack label above control so the recorder cannot overflow the row.
+				// Stack label above control. Custom capture so Ctrl+` works
+				// (MyGo ShortcutRecorder rejects KeyBackquote).
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.GlobalHotkey()).Style(muted)
-					ui.ShortcutRecorder(a.hotkeyKS).
-						Label(locales.GlobalHotkey()).
-						Placeholder(locales.ClickToRecord()).
-						OnRecording(func(recording bool) {
-							if recording {
-								if registeredHotkey != "" {
-									mygo.GlobalShortcut.Unregister(registeredHotkey)
-									registeredHotkey = ""
-								}
-								a.setStatus(locales.HotkeyRecording())
-							} else {
-								a.applyHotkeyFromRecorder()
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+						ui.ButtonBase().Style(
+							s.Width(s.Fill),
+							s.Padding(8, 10),
+							s.Radius(6),
+							s.BorderWidth(1),
+							s.BorderColor(s.Palette.Border),
+						).Label(func() string {
+							if a.hkRecording.Get() {
+								return locales.HotkeyRecording()
 							}
-						}).
-						Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
+							hk := a.hotkey.Get()
+							if hk == "" {
+								return locales.ClickToRecord()
+							}
+							return hk
+						}()).OnClick(func() {
+							a.hkRecording.Set(true)
+							if registeredHotkey != "" {
+								mygo.GlobalShortcut.Unregister(registeredHotkey)
+								registeredHotkey = ""
+							}
+							a.setStatus(locales.HotkeyRecording())
+						}).OnKey(func(e ui.KeyEvent) bool {
+							return a.captureHotkey(e)
+						})
+					})
+				})
+
+				// Login item
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.OpenAtLogin()).Style(muted)
+					ui.Switch(a.openLogin, locales.OpenAtLogin())
 				})
 
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
@@ -1415,6 +1554,10 @@ func main() {
 		watcher.Start()
 		a.registerHotkey()
 		a.refresh()
+		// Sync login-item switch with the OS once the app loop runs.
+		if a != nil && a.openLogin != nil {
+			a.openLogin.Set(mygo.App.OpenAtLogin())
+		}
 
 		// periodic light refresh
 		go func() {

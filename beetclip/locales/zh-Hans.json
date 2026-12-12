@@ -114,6 +114,7 @@
   "globalHotkey": "全局快捷键",
   "clickToRecord": "点击录制快捷键",
   "historyLimit": "历史上限",
+  "openAtLogin": "开机自启动",
   "searchBackend": "检索后端",
   "otherPlugins": "其他插件 / 切换…",
   "current": "当前",
