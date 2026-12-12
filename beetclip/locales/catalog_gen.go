@@ -922,25 +922,25 @@ func (msgs Messages) HintPluginSettings() string {
 	return Catalog.Format(msgs.locale, "hintPluginSettings", nil)
 }
 
-// HintFullText says "· Meilisearch/Elasticsearch：全文检索"
+// HintFullText says "· Meilisearch：全文检索"
 // in the language the app shows.
 func HintFullText() string {
 	return i18n.Say(func(l string) string { return In(l).HintFullText() })
 }
 
-// HintFullText says "· Meilisearch/Elasticsearch：全文检索"
+// HintFullText says "· Meilisearch：全文检索"
 // in the language of msgs.
 func (msgs Messages) HintFullText() string {
 	return Catalog.Format(msgs.locale, "hintFullText", nil)
 }
 
-// HintCache says "· Redis/Memcached：仅缓存，全文仍走本地"
+// HintCache says "· Redis：仅缓存，全文仍走本地"
 // in the language the app shows.
 func HintCache() string {
 	return i18n.Say(func(l string) string { return In(l).HintCache() })
 }
 
-// HintCache says "· Redis/Memcached：仅缓存，全文仍走本地"
+// HintCache says "· Redis：仅缓存，全文仍走本地"
 // in the language of msgs.
 func (msgs Messages) HintCache() string {
 	return Catalog.Format(msgs.locale, "hintCache", nil)

@@ -35,7 +35,7 @@
 - **托盘**：**双击**打开主窗口；单击/右击出菜单；可暂停/恢复捕获；图标与任务栏一致
 - **检索**  
   - 默认：本地 SQLite（LIKE）  
-  - 插件：`meilisearch` / `elasticsearch`（全文）、`redis` / `memcached`（缓存）、`mock`（协议测试）  
+  - 插件：`meilisearch`（全文）、`redis`（缓存）；本地 FTS 为默认
   - 失败自动 **降级本地**，状态栏可见  
   - 设置页 **默认只显示当前启用的插件**，其余收在「其他插件 / 切换…」折叠区  
 - **插件设置**：每个插件自己的配置弹框与配置文件（见下文）
@@ -155,7 +155,7 @@ cd beetclip
 go tool mygo build -skip-installer
 # 插件仍可用 strip 编译：
 $ld = "-H=windowsgui -s -w"
-foreach ($p in @("mock","meilisearch","elasticsearch","redis","memcached")) {
+foreach ($p in @("meilisearch","redis")) {
   go build -trimpath "-ldflags=$ld" -o "plugins\bin\$p.exe" "./plugins/search/$p"
 }
 ```

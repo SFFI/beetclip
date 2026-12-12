@@ -1279,10 +1279,7 @@ func (a *app) settingsView() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 						pluginRow(locales.LocalFTS(), "local")
 						pluginRow("Meilisearch", "meilisearch")
-						pluginRow("Elasticsearch", "elasticsearch")
 						pluginRow(locales.RedisCache(), "redis")
-						pluginRow("Memcached", "memcached")
-						pluginRow(locales.MockTest(), "mock")
 					})
 				})
 
@@ -1318,14 +1315,8 @@ func pluginLabelFor(name string) string {
 		return locales.LocalFTS()
 	case "meilisearch":
 		return "Meilisearch"
-	case "elasticsearch":
-		return "Elasticsearch"
 	case "redis":
 		return locales.RedisCache()
-	case "memcached":
-		return "Memcached"
-	case "mock":
-		return locales.MockTest()
 	default:
 		return name
 	}

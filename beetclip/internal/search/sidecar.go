@@ -88,7 +88,7 @@ func DiscoverSidecars(dir string) (map[string]string, error) {
 		ext := filepath.Ext(name)
 		base := name[:len(name)-len(ext)]
 		if ext == ".exe" || ext == "" {
-			// accept meilisearch, elasticsearch, redis, memcached, mock
+			// accept meilisearch, redis (and any other dropped-in plugin exe)
 			out[base] = filepath.Join(dir, name)
 		}
 	}
@@ -143,7 +143,7 @@ func StartSidecar(ctx context.Context, name, path string, env map[string]string)
 // CacheOnly reports whether the named backend is cache-only (not full-text).
 func CacheOnly(name string) bool {
 	switch name {
-	case "redis", "memcached":
+	case "redis":
 		return true
 	default:
 		return false

@@ -14,5 +14,5 @@
 # 历史条数上限
 # history_limit: 500
 
-# 默认检索后端: local | meilisearch | elasticsearch | redis | memcached | mock
+# 默认检索后端: local | meilisearch | redis
 # search_backend: local

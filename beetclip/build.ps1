@@ -68,7 +68,7 @@ Invoke-UPX $mainExe
 # Optional: strip again is already handled inside mygo/go; ensure GUI subsystem is set by mygo.
 Write-Host "==> plugins"
 New-Item -ItemType Directory -Force -Path $plugOut | Out-Null
-$plugins = @("mock", "meilisearch", "elasticsearch", "redis", "memcached")
+$plugins = @("meilisearch", "redis")
 foreach ($p in $plugins) {
     go build -trimpath "-ldflags=$ld" -o (Join-Path $plugOut "$p.exe") "./plugins/search/$p"
     if ($LASTEXITCODE -ne 0) { throw "plugin $p failed" }

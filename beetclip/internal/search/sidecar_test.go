@@ -2,11 +2,8 @@ package search
 
 import (
 	"context"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/beetclip/beetclip/internal/store"
 )
@@ -28,42 +25,6 @@ func TestLocalSearch(t *testing.T) {
 	}
 }
 
-func TestSidecarMockEndToEnd(t *testing.T) {
-	// Build mock binary into temp
-	out := filepath.Join(t.TempDir(), "mockbin")
-	if runtimeWindows() {
-		out += ".exe"
-	}
-	cmd := exec.Command("go", "build", "-o", out, ".")
-	cmd.Dir = filepath.Join("..", "..", "plugins", "search", "mock")
-	// fix path relative to this test file
-	cmd.Dir = filepath.Join(findRepoRoot(t), "plugins", "search", "mock")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build mock: %v\n%s", err, b)
-	}
-
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	sc, err := StartSidecar(ctx, "mock", out, nil)
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	defer sc.Close()
-
-	h := sc.Health(ctx)
-	if !h.OK {
-		t.Fatalf("health: %+v", h)
-	}
-	docs := []Doc{{ID: "1", Kind: "text", Text: "hello beet", CreatedAt: 1}}
-	if err := sc.Index(ctx, docs); err != nil {
-		t.Fatal(err)
-	}
-	res, err := sc.Search(ctx, "beet", 10)
-	if err != nil || res.Total != 1 {
-		t.Fatalf("search: %+v err=%v", res, err)
-	}
-}
-
 func TestRouterFallback(t *testing.T) {
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
@@ -75,7 +36,6 @@ func TestRouterFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := NewRouter(NewLocal(st))
-	// no external → local
 	res, err := r.Search(ctx, "abc", 5)
 	if err != nil || res.Backend != "local" {
 		t.Fatalf("expected local, got %+v err=%v", res, err)
@@ -93,7 +53,7 @@ func (f *fakeBackend) Name() string { return f.name }
 func (f *fakeBackend) Health(ctx context.Context) Health {
 	return Health{OK: f.searchErr == nil}
 }
-func (f *fakeBackend) Index(ctx context.Context, docs []Doc) error  { return nil }
+func (f *fakeBackend) Index(ctx context.Context, docs []Doc) error    { return nil }
 func (f *fakeBackend) Delete(ctx context.Context, ids []string) error { return nil }
 func (f *fakeBackend) Search(ctx context.Context, query string, limit int) (Result, error) {
 	if f.searchErr != nil {
@@ -101,8 +61,8 @@ func (f *fakeBackend) Search(ctx context.Context, query string, limit int) (Resu
 	}
 	return Result{Hits: []Hit{{ID: "x"}}, Total: 1, Backend: f.name}, nil
 }
-func (f *fakeBackend) Close() error     { f.closed = true; return nil }
-func (f *fakeBackend) CacheOnly() bool  { return f.cacheOnly }
+func (f *fakeBackend) Close() error    { f.closed = true; return nil }
+func (f *fakeBackend) CacheOnly() bool { return f.cacheOnly }
 
 func TestRouterCacheOnlyUsesLocalFTS(t *testing.T) {
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
@@ -115,13 +75,13 @@ func TestRouterCacheOnlyUsesLocalFTS(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := NewRouter(NewLocal(st))
-	fb := &fakeBackend{name: "memcached", cacheOnly: true}
+	fb := &fakeBackend{name: "redis", cacheOnly: true}
 	r.SetActive(fb)
 	res, err := r.Search(ctx, "cache", 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Backend == "memcached" {
+	if res.Backend == "redis" {
 		t.Fatalf("cache-only must not serve full-text: %+v", res)
 	}
 	if res.Total != 1 {
@@ -155,28 +115,4 @@ func TestRouterDropsDeadSidecar(t *testing.T) {
 	if !fb.closed {
 		t.Fatal("dead sidecar should be closed")
 	}
-}
-
-func runtimeWindows() bool {
-	return os.PathSeparator == '\\'
-}
-
-func findRepoRoot(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 8; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-	t.Fatal("go.mod not found")
-	return ""
 }
