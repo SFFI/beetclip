@@ -3,7 +3,8 @@
 # Usage:  .\build.ps1
 #         .\build.ps1 -Clean
 param(
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$NoUPX
 )
 
 $ErrorActionPreference = "Stop"
@@ -14,6 +15,29 @@ $plugOut = "plugins\bin"
 # mygo output directory (see mygo.json "out": "build")
 $mygoOut = "build\windows-amd64"
 $mainExe = Join-Path $mygoOut "BeetClip.exe"
+
+function Find-UPX {
+    $candidates = @(
+        (Join-Path $env:TEMP "upx\upx-4.2.4-win64\upx.exe"),
+        (Join-Path $env:LOCALAPPDATA "upx\upx.exe"),
+        "upx.exe"
+    )
+    foreach ($c in $candidates) {
+        if ($c -eq "upx.exe") {
+            $cmd = Get-Command upx -ErrorAction SilentlyContinue
+            if ($cmd) { return $cmd.Source }
+        } elseif (Test-Path $c) { return $c }
+    }
+    return $null
+}
+
+function Invoke-UPX([string]$path) {
+    if ($NoUPX) { return }
+    $upx = Find-UPX
+    if (-not $upx) { Write-Host "  (UPX not found — skip compress)"; return }
+    & $upx -9 -q $path 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) { Write-Host "  ! UPX failed for $path" }
+}
 
 if ($Clean) {
     Remove-Item -Recurse -Force build, $plugOut -ErrorAction SilentlyContinue
@@ -35,6 +59,9 @@ if (-not $env:MYGO_UPDATER_PRIVATE_KEY) {
 go tool mygo build -skip-installer
 if ($LASTEXITCODE -ne 0) { throw "mygo build failed" }
 
+Write-Host "==> UPX compress main (optional)"
+Invoke-UPX $mainExe
+
 # Optional: strip again is already handled inside mygo/go; ensure GUI subsystem is set by mygo.
 Write-Host "==> plugins"
 New-Item -ItemType Directory -Force -Path $plugOut | Out-Null
@@ -42,6 +69,7 @@ $plugins = @("mock", "meilisearch", "elasticsearch", "redis", "memcached")
 foreach ($p in $plugins) {
     go build -trimpath "-ldflags=$ld" -o (Join-Path $plugOut "$p.exe") "./plugins/search/$p"
     if ($LASTEXITCODE -ne 0) { throw "plugin $p failed" }
+    Invoke-UPX (Join-Path $plugOut "$p.exe")
 }
 
 # Ship plugins next to the main executable
