@@ -34,15 +34,15 @@ import (
 )
 
 const (
-	settingHotkey     = "hotkey"
-	settingLimit      = "history_limit"
-	settingBackend    = "search_backend"
-	settingMeiliURL   = "meili_url"
-	settingMeiliKey   = "meili_key"
-	settingESURL      = "es_url"
-	settingESKey      = "es_api_key"
-	settingRedis      = "redis_addr"
-	settingMemcache   = "memcached_addr"
+	settingHotkey      = "hotkey"
+	settingLimit       = "history_limit"
+	settingBackend     = "search_backend"
+	settingMeiliURL    = "meili_url"
+	settingMeiliKey    = "meili_key"
+	settingESURL       = "es_url"
+	settingESKey       = "es_api_key"
+	settingRedis       = "redis_addr"
+	settingMemcache    = "memcached_addr"
 	settingCloseAction = "close_action"
 	settingOpenLogin   = "open_at_login"
 	settingTab         = "ui_tab"
@@ -58,9 +58,9 @@ const (
 
 // app is the root UI state.
 type app struct {
-	st  *store.Store
-	rt  *search.Router
-	w   *capture.Watcher
+	st *store.Store
+	rt *search.Router
+	w  *capture.Watcher
 
 	// panel / window state
 	tab         *ui.Signal[int]
@@ -80,11 +80,11 @@ type app struct {
 	hkRecording *ui.Signal[bool]   // custom hotkey capture (supports Ctrl+`)
 
 	// favorite editor
-	favOpen      *ui.Signal[bool]
-	favItemID    *ui.Signal[string]
-	favNote      *ui.Signal[string]
-	favTags      *ui.Signal[string]
-	favError     *ui.Signal[string]
+	favOpen   *ui.Signal[bool]
+	favItemID *ui.Signal[string]
+	favNote   *ui.Signal[string]
+	favTags   *ui.Signal[string]
+	favError  *ui.Signal[string]
 
 	// plugin settings dialog (schema comes from the sidecar)
 	plugOpen    *ui.Signal[bool]
@@ -170,38 +170,38 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 	_ = os.MkdirAll(cfgDir, 0o755)
 
 	return &app{
-		st:           st,
-		rt:           rt,
-		w:            w,
-		tab:          ui.NewSignal(tabN),
-		query:        ui.NewSignal(""),
-		items:        ui.NewStore([]store.Item{}),
-		favorites:    ui.NewStore([]store.Item{}),
-		status:       ui.NewSignal(locales.Ready()),
-		paused:       ui.NewSignal(false),
-		hotkey:       ui.NewSignal(hk),
-		hotkeyKS:     ui.NewSignal(ks),
-		backendName:  ui.NewSignal(backend),
-		activePlug:   ui.NewSignal(firstNonEmpty(backend, "local")),
-		limitStr:     ui.NewSignal(limit),
-		closeAction:  ui.NewSignal(closeAct),
-		pluginsOpen:  ui.NewSignal(pluginsOpen),
-		openLogin:    ui.NewSignal(openLogin),
-		hkRecording:  ui.NewSignal(false),
-		favOpen:      ui.NewSignal(false),
-		favItemID:    ui.NewSignal(""),
-		favNote:      ui.NewSignal(""),
-		favTags:      ui.NewSignal(""),
-		favError:     ui.NewSignal(""),
-		plugOpen:     ui.NewSignal(false),
-		plugTitle:    ui.NewSignal(""),
-		plugName:     ui.NewSignal(""),
-		plugError:    ui.NewSignal(""),
-		plugFields:   ui.NewStore([]pluginField{}),
-		plugTesting:  ui.NewSignal(false),
-		imagesDir:    imagesDir,
-		pluginDir:    pluginDir,
-		configDir:    cfgDir,
+		st:          st,
+		rt:          rt,
+		w:           w,
+		tab:         ui.NewSignal(tabN),
+		query:       ui.NewSignal(""),
+		items:       ui.NewStore([]store.Item{}),
+		favorites:   ui.NewStore([]store.Item{}),
+		status:      ui.NewSignal(locales.Ready()),
+		paused:      ui.NewSignal(false),
+		hotkey:      ui.NewSignal(hk),
+		hotkeyKS:    ui.NewSignal(ks),
+		backendName: ui.NewSignal(backend),
+		activePlug:  ui.NewSignal(firstNonEmpty(backend, "local")),
+		limitStr:    ui.NewSignal(limit),
+		closeAction: ui.NewSignal(closeAct),
+		pluginsOpen: ui.NewSignal(pluginsOpen),
+		openLogin:   ui.NewSignal(openLogin),
+		hkRecording: ui.NewSignal(false),
+		favOpen:     ui.NewSignal(false),
+		favItemID:   ui.NewSignal(""),
+		favNote:     ui.NewSignal(""),
+		favTags:     ui.NewSignal(""),
+		favError:    ui.NewSignal(""),
+		plugOpen:    ui.NewSignal(false),
+		plugTitle:   ui.NewSignal(""),
+		plugName:    ui.NewSignal(""),
+		plugError:   ui.NewSignal(""),
+		plugFields:  ui.NewStore([]pluginField{}),
+		plugTesting: ui.NewSignal(false),
+		imagesDir:   imagesDir,
+		pluginDir:   pluginDir,
+		configDir:   cfgDir,
 	}
 }
 
@@ -1074,9 +1074,9 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 					ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
 				}
 				if showNote && it.Note != "" {
-					ui.Text(locales.NotePrefix()+it.Note).Style(muted)
+					ui.Text(locales.NotePrefix() + it.Note).Style(muted)
 					if len(it.Tags) > 0 {
-						ui.Text(locales.TagsPrefix()+strings.Join(it.Tags, ", ")).Style(muted)
+						ui.Text(locales.TagsPrefix() + strings.Join(it.Tags, ", ")).Style(muted)
 					}
 				}
 			})
@@ -1276,27 +1276,27 @@ func (a *app) settingsView() {
 					})
 				})
 
-				ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
-				ui.Text(locales.HintPluginSettings()).Style(muted)
-				ui.Text(locales.HintFullText()).Style(muted)
-				ui.Text(locales.HintCache()).Style(muted)
-				ui.Text(locales.HintAI()).Style(muted)
+				// ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
+				// ui.Text(locales.HintPluginSettings()).Style(muted)
+				// ui.Text(locales.HintFullText()).Style(muted)
+				// ui.Text(locales.HintCache()).Style(muted)
+				// ui.Text(locales.HintAI()).Style(muted)
 
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-						ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
-						ui.Button(locales.TestConnection()).OnClick(func() {
-							a.activateBackend(strings.TrimSpace(a.backendName.Get()))
-							h := a.rt.Health(context.Background())
-							if h.OK {
-								a.setStatus(locales.ConnOk(a.backendName.Get()))
-							} else {
-								a.setStatus(locales.ConnFail(h.Detail))
-							}
-						})
-						ui.Button(locales.CheckUpdates()).OnClick(func() {
-							updater.CheckForUpdates()
-						})
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
+					ui.Button(locales.TestConnection()).OnClick(func() {
+						a.activateBackend(strings.TrimSpace(a.backendName.Get()))
+						h := a.rt.Health(context.Background())
+						if h.OK {
+							a.setStatus(locales.ConnOk(a.backendName.Get()))
+						} else {
+							a.setStatus(locales.ConnFail(h.Detail))
+						}
 					})
+					ui.Button(locales.CheckUpdates()).OnClick(func() {
+						updater.CheckForUpdates()
+					})
+				})
 			})
 		})
 	})
@@ -1380,26 +1380,21 @@ var (
 	mainWin         *mygo.Window
 	closeApproved   atomic.Bool
 	closeDialogOpen atomic.Bool
-	trayInst       *mygo.Tray
+	trayInst        *mygo.Tray
 
-	trayClickMu     sync.Mutex
-	trayClickTimer  *time.Timer
-	trayQuitting    atomic.Bool
-	trayMenuUntilMS atomic.Int64
+	trayClickMu    sync.Mutex
+	trayClickTimer *time.Timer
+	trayQuitting   atomic.Bool
 )
 
 func mainWindowRef() *mygo.Window { return mainWin }
 
-// quitFromTray tears down tray/menu and exits. Fallback Exit(0) if Quit hangs
-// on window OnClose (first click used to appear to do nothing).
+// quitFromTray tears down tray and exits. Exit(0) fallback if Quit stalls.
 func quitFromTray() {
 	if trayQuitting.Swap(true) {
-		return // already quitting
+		return
 	}
-	cancelTrayClickTimer()
-	suppressTrayClicks(30 * time.Second)
 	closeApproved.Store(true)
-	// Remove tray first so the menu cannot reopen while quitting.
 	if trayInst != nil {
 		trayInst.Destroy()
 		trayInst = nil
@@ -1407,59 +1402,28 @@ func quitFromTray() {
 	mygo.App.Quit()
 	go func() {
 		time.Sleep(700 * time.Millisecond)
-		// Still alive → force terminate without further quit events.
 		mygo.App.Exit(0)
 	}()
 }
 
-// suppressTrayClicks ignores left-click handling until now+d (right-click / menu open).
-func suppressTrayClicks(d time.Duration) {
-	trayMenuUntilMS.Store(time.Now().Add(d).UnixMilli())
-}
-
-func trayClickSuppressed() bool {
-	return time.Now().UnixMilli() < trayMenuUntilMS.Load()
-}
-
-// cancelTrayClickTimer drops a pending single-click menu timer so selecting a
-// menu item (or right-click) cannot PopUpMenu again afterward.
-func cancelTrayClickTimer() {
-	trayClickMu.Lock()
-	if trayClickTimer != nil {
-		trayClickTimer.Stop()
-		trayClickTimer = nil
-	}
-	trayClickMu.Unlock()
-}
-
-// handleTrayClick: left-click only (single → menu after delay, double → open).
-// Right-click uses OnRightClick; system Menu-on-click is disabled to avoid double popup.
+// handleTrayClick: TrayOptions.Menu already shows the menu on click (incl.
+// right-click). Only distinguishes double-click to open the main window.
 func handleTrayClick() {
-	if trayQuitting.Load() || trayClickSuppressed() {
+	if trayQuitting.Load() {
 		return
 	}
 	trayClickMu.Lock()
 	defer trayClickMu.Unlock()
-	// Re-check after acquiring lock (right-click may have just suppressed).
-	if trayQuitting.Load() || trayClickSuppressed() {
-		return
-	}
 	if trayClickTimer != nil {
 		trayClickTimer.Stop()
 		trayClickTimer = nil
 		showMain()
 		return
 	}
-	trayClickTimer = time.AfterFunc(350*time.Millisecond, func() {
+	trayClickTimer = time.AfterFunc(300*time.Millisecond, func() {
 		trayClickMu.Lock()
 		trayClickTimer = nil
 		trayClickMu.Unlock()
-		if trayQuitting.Load() || trayClickSuppressed() {
-			return
-		}
-		if trayInst != nil {
-			trayInst.PopUpMenu()
-		}
 	})
 }
 
@@ -1557,20 +1521,17 @@ func main() {
 	}
 
 	mygo.App.WhenReady(func() {
-		// tray — do NOT set TrayOptions.Menu (system would also popup on click,
-		// stacking with our PopUpMenu → double menu). Attach menu explicitly.
+		// TrayOptions.Menu: system shows menu on click (incl. right-click).
+		// Do not add OnRightClick/PopUpMenu — that caused double menus.
 		icon := trayPNG()
 		menu := mygo.NewMenu([]*mygo.MenuItem{
 			{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) {
-				suppressTrayClicks(2 * time.Second)
 				showMain()
 			}},
 			{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
-				suppressTrayClicks(2 * time.Second)
 				updater.CheckForUpdates()
 			}},
 			{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
-				suppressTrayClicks(2 * time.Second)
 				watcher.Pause()
 				if a != nil {
 					a.paused.Set(true)
@@ -1578,7 +1539,6 @@ func main() {
 				}
 			}},
 			{Label: locales.TrayResume(), Click: func(*mygo.MenuItem, *mygo.Window) {
-				suppressTrayClicks(2 * time.Second)
 				watcher.Resume()
 				if a != nil {
 					a.paused.Set(false)
@@ -1596,28 +1556,20 @@ func main() {
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    icon,
 			ToolTip: locales.TrayTooltip(),
+			Menu:    menu,
 		})
 		if err != nil {
 			log.Println("tray:", err)
 		} else {
-			tray.SetMenu(menu)
 			trayInst = tray
 			// Left click: single → delayed menu, double → open window.
 			tray.OnClick(func() { handleTrayClick() })
-			// Right click: menu only (suppress left-click timer so it cannot re-open).
-			tray.OnRightClick(func() {
-				cancelTrayClickTimer()
-				suppressTrayClicks(3 * time.Second)
-				if trayInst != nil {
-					trayInst.PopUpMenu()
-				}
-			})
 		}
 
 		mainWin = mygo.NewWindow(mygo.WindowOptions{
 			Title:     "BeetClip",
 			Width:     560,
-			Height:     720,
+			Height:    720,
 			MinWidth:  400,
 			MinHeight: 480,
 			StateKey:  "main",
