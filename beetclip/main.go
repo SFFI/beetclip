@@ -77,7 +77,6 @@ type app struct {
 	closeAction *ui.Signal[string] // ask | tray | quit
 	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
 	openLogin   *ui.Signal[bool]   // start at login
-	hkRecording *ui.Signal[bool]   // custom hotkey capture (supports Ctrl+`)
 
 	// favorite editor
 	favOpen   *ui.Signal[bool]
@@ -187,7 +186,6 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		closeAction: ui.NewSignal(closeAct),
 		pluginsOpen: ui.NewSignal(pluginsOpen),
 		openLogin:   ui.NewSignal(openLogin),
-		hkRecording: ui.NewSignal(false),
 		favOpen:     ui.NewSignal(false),
 		favItemID:   ui.NewSignal(""),
 		favNote:     ui.NewSignal(""),
@@ -768,6 +766,10 @@ func (a *app) applyHotkeyFromRecorder() {
 	}
 	// Accelerator() is the form mygo.GlobalShortcut.Register accepts.
 	acc := ks.Accelerator()
+	if acc == "" {
+		// Fallback for keys MyGo keyName omits (e.g. backquote).
+		acc = formatAccelerator(ks.Mods, ks.Key)
+	}
 	a.hotkey.Set(acc)
 	_ = a.st.SetSetting(ctx, settingHotkey, acc)
 	a.registerHotkey()
@@ -813,36 +815,6 @@ func formatAccelerator(mods ui.Modifiers, key ui.Key) string {
 		return ""
 	}
 	return strings.Join(append(parts, keyPart), "+")
-}
-
-// captureHotkey handles keys while recording a new global shortcut.
-func (a *app) captureHotkey(e ui.KeyEvent) bool {
-	if !a.hkRecording.Get() {
-		return false
-	}
-	if e.Key == ui.KeyUnknown {
-		return true // modifier only
-	}
-	if e.Key == ui.KeyEscape {
-		a.hkRecording.Set(false)
-		a.setStatus(locales.HotkeyUnset())
-		return true
-	}
-	// Need Ctrl/Alt/Super, or a function key (no shift-only).
-	hasMod := e.Mods&(ui.Ctrl|ui.Alt|ui.Super) != 0
-	isF := e.Key >= ui.KeyF1 && e.Key <= ui.KeyF12
-	if !hasMod && !isF {
-		return true
-	}
-	acc := formatAccelerator(e.Mods, e.Key)
-	if acc == "" {
-		return true
-	}
-	a.hkRecording.Set(false)
-	a.hotkey.Set(acc)
-	_ = a.st.SetSetting(context.Background(), settingHotkey, acc)
-	a.registerHotkey()
-	return true
 }
 
 func (a *app) registerHotkey() {
@@ -1125,44 +1097,23 @@ func (a *app) settingsView() {
 					})
 				})
 
-				// Custom capture so Ctrl+` works (MyGo ShortcutRecorder rejects
-				// KeyBackquote). Label must be a func() string — not func()().
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.GlobalHotkey()).Style(muted)
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-						ui.ButtonBase().
-							Label(func() string {
-								if a.hkRecording.Get() {
-									return locales.HotkeyRecording()
-								}
-								hk := a.hotkey.Get()
-								if hk == "" {
-									return locales.ClickToRecord()
-								}
-								return hk
-							}).
-							Style(
-								s.Width(s.Fill),
-								s.MinWidth(200),
-								s.Padding(10, 12),
-								s.Radius(6),
-								s.BorderWidth(1),
-								s.BorderColor(s.Palette.Border),
-								s.Background(s.Palette.Surface),
-								s.TextAlign(s.Start),
-							).
-							OnClick(func() {
-								a.hkRecording.Set(true)
+					ui.ShortcutRecorder(a.hotkeyKS).
+						Label(locales.GlobalHotkey()).
+						Placeholder(locales.ClickToRecord()).
+						OnRecording(func(recording bool) {
+							if recording {
 								if registeredHotkey != "" {
 									mygo.GlobalShortcut.Unregister(registeredHotkey)
 									registeredHotkey = ""
 								}
 								a.setStatus(locales.HotkeyRecording())
-							}).
-							OnKey(func(e ui.KeyEvent) bool {
-								return a.captureHotkey(e)
-							})
-					})
+							} else {
+								a.applyHotkeyFromRecorder()
+							}
+						}).
+						Style(s.Width(s.Fill), s.MaxWidth(s.Fill))
 				})
 
 				// Login item — save immediately when the switch changes.
