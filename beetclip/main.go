@@ -401,8 +401,9 @@ func boolSetting(b bool) string {
 	return "0"
 }
 
-// applyConfigYAML loads config.yaml (exe dir or user data) and overlays values
-// onto the settings store before the UI is built.
+// applyConfigYAML loads config.yaml (exe dir or user data) and fills settings
+// that are not yet stored. Values already saved from the UI win, so a shipped
+// template like close_action: ask cannot overwrite the user's "tray" choice.
 func applyConfigYAML(st *store.Store) {
 	exe, _ := os.Executable()
 	f, path, err := configload.Load(configload.Paths(exe, userDataDir()))
@@ -415,21 +416,28 @@ func applyConfigYAML(st *store.Store) {
 	}
 	log.Printf("config.yaml: loaded %s", path)
 	ctx := context.Background()
+
+	setIfEmpty := func(key, val string) {
+		if strings.TrimSpace(val) == "" {
+			return
+		}
+		if cur, err := st.GetSetting(ctx, key); err == nil && strings.TrimSpace(cur) != "" {
+			return // UI / previous run already saved this
+		}
+		_ = st.SetSetting(ctx, key, val)
+	}
+
 	if f.CloseAction != "" {
-		_ = st.SetSetting(ctx, settingCloseAction, configload.NormalizeCloseAction(f.CloseAction))
+		setIfEmpty(settingCloseAction, configload.NormalizeCloseAction(f.CloseAction))
 	}
 	if f.OpenAtLogin != nil {
-		_ = st.SetSetting(ctx, settingOpenLogin, boolSetting(*f.OpenAtLogin))
+		setIfEmpty(settingOpenLogin, boolSetting(*f.OpenAtLogin))
 	}
-	if strings.TrimSpace(f.Hotkey) != "" {
-		_ = st.SetSetting(ctx, settingHotkey, strings.TrimSpace(f.Hotkey))
-	}
+	setIfEmpty(settingHotkey, strings.TrimSpace(f.Hotkey))
 	if f.HistoryLimit > 0 {
-		_ = st.SetSetting(ctx, settingLimit, strconv.Itoa(f.HistoryLimit))
+		setIfEmpty(settingLimit, strconv.Itoa(f.HistoryLimit))
 	}
-	if strings.TrimSpace(f.SearchBackend) != "" {
-		_ = st.SetSetting(ctx, settingBackend, strings.TrimSpace(f.SearchBackend))
-	}
+	setIfEmpty(settingBackend, strings.TrimSpace(f.SearchBackend))
 }
 
 // sidecarEnv only points plugins at the shared config directory; each plugin
