@@ -46,10 +46,11 @@ if ($Clean) {
     Remove-Item -Recurse -Force build, $plugOut -ErrorAction SilentlyContinue
 }
 
-Write-Host "==> mygo build (includes Sqlitecore native module)"
-# Signed hot-update builds: set MYGO_UPDATER_PRIVATE_KEY to the key from
-#   mygo keygen  (default: %AppData%\mygo\update-keys\mygo-update.key)
-# Without the key the app builds but cannot publish update manifests.
+Write-Host "==> mygo build (includes Sqlitecore native module + signed update archive)"
+# Order matters for signatures:
+#   1) mygo build signs update-windows-amd64.json and beetclip-*-windows-amd64.tar.gz
+#   2) UPX compresses only the runnable exe/DLL for local size — never rewrites the signed tar
+# Signed hot-update builds: MYGO_UPDATER_PRIVATE_KEY or %AppData%\mygo\update-keys\mygo-update.key
 if (-not $env:MYGO_UPDATER_PRIVATE_KEY) {
     $keyPath = Join-Path $env:APPDATA "mygo\update-keys\mygo-update.key"
     if (Test-Path $keyPath) {
@@ -62,8 +63,9 @@ if (-not $env:MYGO_UPDATER_PRIVATE_KEY) {
 go tool mygo build -skip-installer
 if ($LASTEXITCODE -ne 0) { throw "mygo build failed" }
 
-Write-Host "==> UPX compress main (optional)"
+Write-Host "==> UPX compress runnable binaries (after signing; signed tar untouched)"
 Invoke-UPX $mainExe
+Invoke-UPX (Join-Path $mygoOut "Sqlitecore.dll")
 
 # Optional: strip again is already handled inside mygo/go; ensure GUI subsystem is set by mygo.
 Write-Host "==> plugins"
