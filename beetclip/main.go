@@ -914,7 +914,12 @@ func (a *app) registerHotkey() {
 // --- views ---
 
 var (
-	pageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(10))
+	// Transparent root: unpainted areas show desktop behind the window.
+	pageStyle = s.Of(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Padding(12), s.Gap(10),
+		s.Background(s.Transparent),
+	)
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
 	rowSt     = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8), s.Align(s.Center))
@@ -1589,6 +1594,10 @@ func main() {
 			MinHeight: 480,
 			StateKey:  "main",
 			Content:   ui.View(a.view),
+			// Desktop see-through: unpainted pixels show what is behind the
+			// window; Acrylic blurs the desktop on Windows 11.
+			Transparent: true,
+			Vibrancy:    mygo.VibrancyAcrylic,
 		})
 
 		// Close button behavior is configurable: ask / tray / quit.
