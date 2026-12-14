@@ -28,6 +28,7 @@ import (
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	"github.com/egoist/mygo/plugins/glass"
 	"github.com/egoist/mygo/plugins/updater"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -913,23 +914,34 @@ func (a *app) registerHotkey() {
 // --- views ---
 
 var (
-	pageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(10))
+	pageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12), s.Gap(10))
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
 	rowSt     = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8), s.Align(s.Center))
-	cardSt    = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface))
+	// Glass cards: no solid fill — Material(glass.Glass{}) paints the pane.
+	cardSt = s.Of(s.Width(s.Fill), s.Padding(12), s.Gap(6), s.Radius(14))
+	// Top chrome bar as one glass pane (title + status + tabs).
+	topBarSt = s.Of(
+		s.Width(s.Fill),
+		s.Padding(10, 14),
+		s.Gap(8),
+		s.Radius(16),
+	)
 )
 
 func (a *app) view() {
-	// Fixed chrome on top; tab body is a single shrinking region so
-	// ScrollViews are clipped to the window and can scroll to the last row.
+	// Window background stays themed so glass has something to frost.
 	ui.Column().Style(pageStyle).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-			ui.Text("BeetClip").Style(titleSt)
-			ui.Text(a.status).Style(muted)
-		})
-
-		ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
+		// Top bar: glass pane over the page background.
+		ui.Column().Style(topBarSt).
+			Material(glass.Glass{}).
+			Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+					ui.Text("BeetClip").Style(titleSt)
+					ui.Text(a.status).Style(muted)
+				})
+				ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
+			})
 
 		// Remaining height only — must shrink, not expand to content.
 		ui.Column().Style(
@@ -1050,7 +1062,9 @@ var (
 
 func (a *app) itemRow(it store.Item, showNote bool) {
 	// Whole card is clickable → copy (+ paste-to-input / tray when applicable).
-	ui.Column().Style(cardSt).Children(func() {
+	ui.Column().Style(cardSt).
+		Material(glass.Glass{}).
+		Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 			// No text/image type badge — only timestamp.
 			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
