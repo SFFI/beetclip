@@ -936,6 +936,10 @@ var (
 )
 
 func (a *app) view() {
+	// Engine root defaults to Palette.Background (opaque) — clear it so
+	// Transparent+Vibrancy can show the desktop (see mygo ui tests).
+	ui.Current().Root().Style(s.Background(s.Transparent))
+
 	// Root stays transparent so Desktop + window Vibrancy show through.
 	// Only surfaces (top bar, cards, settings) get glass.Glass.
 	ui.Column().Style(pageStyle).
