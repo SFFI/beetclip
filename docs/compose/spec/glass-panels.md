@@ -5,13 +5,13 @@ updated: 2026-07-13
 source: feature/glass-panels
 ---
 
-# 玻璃面板样式（卡片 + 顶栏 + 桌面透视）
+# 玻璃面板样式（整窗玻璃 + 桌面透视）
 
 ## Report
 
-**What was built** — 档 A 玻璃卡片与顶栏 + **桌面透视**：`WindowOptions.Transparent` + `VibrancyAcrylic`，根视图背景透明；卡片/顶栏 `glass.Glass`。分支 `feature/glass-panels`（不并入正式线）。
+**What was built** — **整窗玻璃**：根视图 `Material(glass.Glass{})`；顶栏与历史/收藏卡片嵌套玻璃；窗口 `Transparent` + `VibrancyAcrylic` 桌面透视。分支 `feature/glass-panels`。
 
-**Verification** — `go build` PASS；`go test -count=1 .` PASS；`build.ps1 -NoUPX` PASS；独立 Review PASS（`9287a55`，透视为后续 amendment）。
+**Verification** —（构建回归后补充）
 
 ## [S1] Problem
 
@@ -19,15 +19,12 @@ source: feature/glass-panels
 
 ## [S2] Design
 
-### S2.1 范围（档 A + 桌面透视）
+### S2.1 范围（整窗玻璃 + 桌面透视）
 
-- **历史 / 收藏列表卡片**：`Material(glass.Glass{})` + 圆角，去掉实心填充
-- **顶栏**：玻璃条
-- **桌面透视（Amendment）**：
-  - `WindowOptions.Transparent = true`
-  - `WindowOptions.Vibrancy = mygo.VibrancyAcrylic`（Windows 11：系统模糊桌面/背后内容；失败则退化为纯透明）
-  - 根视图 `pageStyle` 使用 `s.Background(s.Transparent)`，避免整窗实心底盖住桌面
-- **不包含**：悬浮 Absolute 工具栏重构、对话框玻璃、`glass.Group`
+- **整窗**：根 `view()` Column 使用 `Material(glass.Glass{})`，窗口主体为一块玻璃
+- **顶栏 / 卡片**：保留嵌套 `glass.Glass`（玻璃叠玻璃，官方支持）
+- **桌面透视**：`Transparent: true` + `VibrancyAcrylic`；未绘制区域透出桌面并由系统模糊
+- **不包含**：悬浮 Absolute 工具栏、对话框玻璃、`glass.Group`
 
 ### S2.2 技术契约
 

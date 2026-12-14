@@ -914,11 +914,11 @@ func (a *app) registerHotkey() {
 // --- views ---
 
 var (
-	// Transparent root: unpainted areas show desktop behind the window.
+	// Whole-window glass pane (Material replaces fill); nested cards/topbar
+	// add their own glass on top.
 	pageStyle = s.Of(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(12), s.Gap(10),
-		s.Background(s.Transparent),
 	)
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
@@ -935,33 +935,36 @@ var (
 )
 
 func (a *app) view() {
-	// Window background stays themed so glass has something to frost.
-	ui.Column().Style(pageStyle).Children(func() {
-		// Top bar: glass pane over the page background.
-		ui.Column().Style(topBarSt).
-			Material(glass.Glass{}).
-			Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-					ui.Text("BeetClip").Style(titleSt)
-					ui.Text(a.status).Style(muted)
+	// Whole window is one glass pane; desktop shows through Transparent+
+	// Vibrancy, and glass frosts whatever is painted under each material.
+	ui.Column().Style(pageStyle).
+		Material(glass.Glass{}).
+		Children(func() {
+			// Nested glass chrome over the full-window pane.
+			ui.Column().Style(topBarSt).
+				Material(glass.Glass{}).
+				Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+						ui.Text("BeetClip").Style(titleSt)
+						ui.Text(a.status).Style(muted)
+					})
+					ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
 				})
-				ui.Segmented(a.tab, locales.TabHistory(), locales.TabFavorites(), locales.TabSettings())
-			})
 
-		// Remaining height only — must shrink, not expand to content.
-		ui.Column().Style(
-			s.Width(s.Fill),
-			s.Height(s.Fill),
-			s.MinHeight(0),
-			s.Shrink(1),
-			s.Grow(1),
-			s.Gap(0),
-		).Children(func() {
-			ui.Show(func() bool { return a.tab.Get() == 0 }, func() { a.historyView() })
-			ui.Show(func() bool { return a.tab.Get() == 1 }, func() { a.favoritesView() })
-			ui.Show(func() bool { return a.tab.Get() == 2 }, func() { a.settingsView() })
+			// Remaining height only — must shrink, not expand to content.
+			ui.Column().Style(
+				s.Width(s.Fill),
+				s.Height(s.Fill),
+				s.MinHeight(0),
+				s.Shrink(1),
+				s.Grow(1),
+				s.Gap(0),
+			).Children(func() {
+				ui.Show(func() bool { return a.tab.Get() == 0 }, func() { a.historyView() })
+				ui.Show(func() bool { return a.tab.Get() == 1 }, func() { a.favoritesView() })
+				ui.Show(func() bool { return a.tab.Get() == 2 }, func() { a.settingsView() })
+			})
 		})
-	})
 
 	// Favorite dialog
 	ui.Dialog(a.favOpen, func(panel ui.Element) {
