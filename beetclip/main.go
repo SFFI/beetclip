@@ -1065,64 +1065,64 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 	ui.Column().Style(cardSt).
 		Material(glass.Glass{}).
 		Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-			// No text/image type badge — only timestamp.
-			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
-			ui.Row().Style(s.Gap(2)).Children(func() {
-				// Copy
-				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
-					Children(func() {
-						ui.Icon(iconCopy).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
-					}).
-					OnClick(func() { a.copyToClipboard(it) })
-				// Favorite: outline → filled green; click toggles
-				favSVG := iconStarOutline
-				favColor := s.Palette.TextMuted
-				if it.IsFavorite {
-					favSVG = iconStar
-					favColor = s.Palette.Success
-				}
-				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
-					Children(func() {
-						ui.Icon(favSVG).Style(s.FontSize(15), s.TextColor(favColor))
-					}).
-					OnClick(func() {
-						if it.IsFavorite {
-							a.unfavorite(it.ID)
-						} else {
-							a.openFavorite(it)
-						}
-					})
-				// Delete
-				ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
-					Children(func() {
-						ui.Icon(iconTrash).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
-					}).
-					OnClick(func() { a.deleteItem(it.ID) })
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
+				// No text/image type badge — only timestamp.
+				ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
+				ui.Row().Style(s.Gap(2)).Children(func() {
+					// Copy
+					ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+						Children(func() {
+							ui.Icon(iconCopy).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
+						}).
+						OnClick(func() { a.copyToClipboard(it) })
+					// Favorite: outline → filled green; click toggles
+					favSVG := iconStarOutline
+					favColor := s.Palette.TextMuted
+					if it.IsFavorite {
+						favSVG = iconStar
+						favColor = s.Palette.Success
+					}
+					ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+						Children(func() {
+							ui.Icon(favSVG).Style(s.FontSize(15), s.TextColor(favColor))
+						}).
+						OnClick(func() {
+							if it.IsFavorite {
+								a.unfavorite(it.ID)
+							} else {
+								a.openFavorite(it)
+							}
+						})
+					// Delete
+					ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+						Children(func() {
+							ui.Icon(iconTrash).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
+						}).
+						OnClick(func() { a.deleteItem(it.ID) })
+				})
 			})
-		})
 
-		// Clickable body
-		ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(4, 0)).
-			OnClick(func() { a.onItemClick(it) }).
-			Children(func() {
-				if it.Kind == store.KindImage && it.ThumbPath != "" {
-					if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
-						ui.Image(bm).Style(s.Width(96), s.Height(96))
+			// Clickable body
+			ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(4, 0)).
+				OnClick(func() { a.onItemClick(it) }).
+				Children(func() {
+					if it.Kind == store.KindImage && it.ThumbPath != "" {
+						if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
+							ui.Image(bm).Style(s.Width(96), s.Height(96))
+						} else {
+							ui.Text(locales.ImagePlaceholder()).Style(muted)
+						}
 					} else {
-						ui.Text(locales.ImagePlaceholder()).Style(muted)
+						ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
 					}
-				} else {
-					ui.Text(it.Preview(200)).Style(s.Width(s.Fill))
-				}
-				if showNote && it.Note != "" {
-					ui.Text(locales.NotePrefix() + it.Note).Style(muted)
-					if len(it.Tags) > 0 {
-						ui.Text(locales.TagsPrefix() + strings.Join(it.Tags, ", ")).Style(muted)
+					if showNote && it.Note != "" {
+						ui.Text(locales.NotePrefix() + it.Note).Style(muted)
+						if len(it.Tags) > 0 {
+							ui.Text(locales.TagsPrefix() + strings.Join(it.Tags, ", ")).Style(muted)
+						}
 					}
-				}
-			})
-	})
+				})
+		})
 }
 
 func (a *app) settingsView() {

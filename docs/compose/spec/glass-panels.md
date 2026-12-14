@@ -1,6 +1,6 @@
 ---
 feature: glass-panels
-status: designed
+status: delivered
 updated: 2026-07-13
 source: feature/glass-panels
 ---
@@ -8,7 +8,10 @@ source: feature/glass-panels
 # 玻璃面板样式（卡片 + 顶栏）
 
 ## Report
-[Not finalized yet]
+
+**What was built** — 档 A：历史/收藏卡片与顶栏使用 MyGo `glass.Glass` 材质（去实心填充，圆角玻璃）；未改 Absolute 工具栏/对话框/Group。分支 `feature/glass-panels`，不并入 `feature/beetclip-v1`。
+
+**Verification** — `go build` PASS；`go test -count=1 .` PASS；`build.ps1 -NoUPX` PASS（约 20MB 未压缩）；独立 Review PASS（`9287a55`）。
 
 ## [S1] Problem
 
@@ -45,10 +48,12 @@ source: feature/glass-panels
 
 ## Tasks
 
-- [ ] T1: 引入 glass，历史/收藏卡片改为 Glass 材质 — acceptance: 卡片为磨砂玻璃且文案可读 (covers: S2.1)
-- [ ] T2: 顶栏（标题/状态/ Tabs）玻璃化 — acceptance: 顶栏与卡片风格一致，布局不破 (covers: S2.1)
-- [ ] T3: 构建与回归 — acceptance: `go test ./...` 通过；`build.ps1` 产出可启动 (covers: S2.3)
+- [x] T1: 引入 glass，历史/收藏卡片改为 Glass 材质 — acceptance: 卡片为磨砂玻璃且文案可读 (covers: S2.1)
+- [x] T2: 顶栏（标题/状态/ Tabs）玻璃化 — acceptance: 顶栏与卡片风格一致，布局不破 (covers: S2.1)
+- [x] T3: 构建与回归 — acceptance: `go test ./...` 通过；`build.ps1` 产出可启动 (covers: S2.3)
 
 ## Journey log
 
-None
+- 独立分支 `feature/glass-panels`（按用户要求不并入正式线）。
+- 顶栏采用 Column 内玻璃条（spec 允许的替代方案），非 Absolute 悬浮栏。
+- glass 着色器使未压缩体积约 18.8→20MB；UPX 后仍可压回约 6MB 量级。
