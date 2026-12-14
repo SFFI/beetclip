@@ -914,11 +914,12 @@ func (a *app) registerHotkey() {
 // --- views ---
 
 var (
-	// Whole-window glass pane (Material replaces fill); nested cards/topbar
-	// add their own glass on top.
+	// Transparent root: no full-window Material — that would frost the
+	// window backdrop and hide the desktop. Unpainted areas stay see-through.
 	pageStyle = s.Of(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(12), s.Gap(10),
+		s.Background(s.Transparent),
 	)
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
@@ -935,12 +936,10 @@ var (
 )
 
 func (a *app) view() {
-	// Whole window is one glass pane; desktop shows through Transparent+
-	// Vibrancy, and glass frosts whatever is painted under each material.
+	// Root stays transparent so Desktop + window Vibrancy show through.
+	// Only surfaces (top bar, cards, settings) get glass.Glass.
 	ui.Column().Style(pageStyle).
-		Material(glass.Glass{}).
 		Children(func() {
-			// Nested glass chrome over the full-window pane.
 			ui.Column().Style(topBarSt).
 				Material(glass.Glass{}).
 				Children(func() {
@@ -1134,9 +1133,11 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 }
 
 func (a *app) settingsView() {
-	// ScrollView must be the only height-constrained scroller; padding lives on
-	// the inner column so the last row can scroll fully into view.
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(0)).Children(func() {
+	// Settings sit on a glass sheet so text stays readable over the desktop.
+	ui.Column().Style(
+		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(0),
+		s.Radius(14), s.Padding(4),
+	).Material(glass.Glass{}).Children(func() {
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
@@ -1146,7 +1147,6 @@ func (a *app) settingsView() {
 			ui.Column().Style(
 				s.Width(s.Fill),
 				s.Gap(14),
-				// Extra bottom room so the action buttons clear the scroll edge.
 				s.PaddingTop(4),
 				s.PaddingBottom(48),
 				s.PaddingLeft(16),
