@@ -924,7 +924,7 @@ var (
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
 	rowSt     = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8), s.Align(s.Center))
-	// Glass cards: no solid fill — Material(glass.Glass{}) paints the pane.
+	// Glass cards: no solid fill — Material paints the pane.
 	cardSt = s.Of(s.Width(s.Fill), s.Padding(12), s.Gap(6), s.Radius(14))
 	// Top chrome bar as one glass pane (title + status + tabs).
 	topBarSt = s.Of(
@@ -934,6 +934,13 @@ var (
 		s.Radius(16),
 	)
 )
+
+// paneGlass is more transparent than default (Clarity 0) so the desktop
+// Vibrancy shows through cards/top bar/settings (0 = macOS default frost,
+// 1 = nearly clear; see glass.Glass.Clarity).
+func paneGlass() glass.Glass {
+	return glass.Glass{Clarity: 0.65}
+}
 
 func (a *app) view() {
 	// Engine root defaults to Palette.Background (opaque) — clear it so
@@ -945,7 +952,7 @@ func (a *app) view() {
 	ui.Column().Style(pageStyle).
 		Children(func() {
 			ui.Column().Style(topBarSt).
-				Material(glass.Glass{}).
+				Material(paneGlass()).
 				Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 						ui.Text("BeetClip").Style(titleSt)
@@ -1074,7 +1081,7 @@ var (
 func (a *app) itemRow(it store.Item, showNote bool) {
 	// Whole card is clickable → copy (+ paste-to-input / tray when applicable).
 	ui.Column().Style(cardSt).
-		Material(glass.Glass{}).
+		Material(paneGlass()).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 				// No text/image type badge — only timestamp.
@@ -1141,7 +1148,7 @@ func (a *app) settingsView() {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(0),
 		s.Radius(14), s.Padding(4),
-	).Material(glass.Glass{}).Children(func() {
+	).Material(paneGlass()).Children(func() {
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
