@@ -205,7 +205,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 func (a *app) refresh() {
 	ctx := context.Background()
 	q := a.query.Get()
-	limit := 300
+	limit := 80
 
 	// Prefer SearchRouter so external full-text backends actually serve queries.
 	var list []store.Item
@@ -1065,7 +1065,7 @@ func (a *app) itemRow(it store.Item, showNote bool) {
 			OnClick(func() { a.onItemClick(it) }).
 			Children(func() {
 				if it.Kind == store.KindImage && it.ThumbPath != "" {
-					if bm, err := ui.DecodeBitmapScaled(mustRead(it.ThumbPath), 128); err == nil && bm != nil {
+					if bm := thumbs.thumbnail(it.ThumbPath); bm != nil {
 						ui.Image(bm).Style(s.Width(96), s.Height(96))
 					} else {
 						ui.Text(locales.ImagePlaceholder()).Style(muted)
@@ -1617,16 +1617,21 @@ func main() {
 			}
 		}
 
-		// periodic light refresh
+		// Periodic refresh: only when the window is on screen; skip when list
+		// signature is unchanged so we do not rebuild UI every 2s (memory churn).
 		go func() {
-			t := time.NewTicker(2 * time.Second)
+			t := time.NewTicker(5 * time.Second)
 			defer t.Stop()
 			for range t.C {
-				if mainWin != nil && currentApp != nil {
-					w := mainWin
-					aa := currentApp
-					w.Update(func() { aa.refresh() })
+				if mainWin == nil || currentApp == nil {
+					continue
 				}
+				w := mainWin
+				aa := currentApp
+				if !w.IsVisible() {
+					continue
+				}
+				w.Update(func() { aa.refreshIfChanged() })
 			}
 		}()
 	})
