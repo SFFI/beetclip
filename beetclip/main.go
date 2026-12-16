@@ -1505,6 +1505,7 @@ func main() {
 	}
 
 	mygo.App.WhenReady(func() {
+		ball := newMemBall()
 		// TrayOptions.Menu: system shows menu on click (incl. right-click).
 		// Do not add OnRightClick/PopUpMenu — that caused double menus.
 		icon := trayPNG()
@@ -1512,7 +1513,10 @@ func main() {
 			{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) {
 				showMain()
 			}},
-			{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
+			{Label: "内存悬浮球", Click: func(*mygo.MenuItem, *mygo.Window) {
+					ball.toggle()
+				}},
+				{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
 				updater.CheckForUpdates()
 			}},
 			{Label: locales.TrayPause(), Click: func(*mygo.MenuItem, *mygo.Window) {
