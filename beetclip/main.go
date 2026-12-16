@@ -982,18 +982,19 @@ func (a *app) historyView() {
 			ui.Button(locales.ClearNonFav()).OnClick(func() { a.clearNonFav() })
 		})
 
-		ui.ScrollView().TrackScroll(a.listScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
-			ui.Effect(func() {
+		ui.ScrollView().TrackScroll(a.listScroll).OnScroll(func(ev ui.ScrollEvent) bool {
 				st := a.listScroll
-				if st != nil && st.MaxY() > 0 {
-					if st.Y() <= 80 {
-						a.loadPrevItems()
-					}
-					if st.Y() >= st.MaxY()-480 {
-						a.loadMoreItems()
-					}
+				if st == nil {
+					return false
 				}
-			})
+				_, dy := ev.Distance()
+				if dy > 0 && st.Y() >= st.MaxY()-480 {
+					a.loadMoreItems()
+				} else if dy < 0 && st.Y() <= 80 {
+					a.loadPrevItems()
+				}
+				return false
+			}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
@@ -1011,18 +1012,19 @@ func (a *app) historyView() {
 func (a *app) favoritesView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 		ui.Text(locales.FavoritesHint()).Style(muted)
-		ui.ScrollView().TrackScroll(a.favScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
-			ui.Effect(func() {
+		ui.ScrollView().TrackScroll(a.favScroll).OnScroll(func(ev ui.ScrollEvent) bool {
 				st := a.favScroll
-				if st != nil && st.MaxY() > 0 {
-					if st.Y() <= 80 {
-						a.loadPrevFavorites()
-					}
-					if st.Y() >= st.MaxY()-480 {
-						a.loadMoreFavorites()
-					}
+				if st == nil {
+					return false
 				}
-			})
+				_, dy := ev.Distance()
+				if dy > 0 && st.Y() >= st.MaxY()-480 {
+					a.loadMoreFavorites()
+				} else if dy < 0 && st.Y() <= 80 {
+					a.loadPrevFavorites()
+				}
+				return false
+			}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {
