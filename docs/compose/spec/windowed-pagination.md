@@ -1,4 +1,4 @@
-﻿---
+---
 feature: windowed-pagination
 status: delivered
 updated: 2026-07-13
@@ -25,7 +25,9 @@ source: feature/beetclip-v1
 - **下翻**至底部附近：offset += 20，**替换**当前列表
 - **上翻**至顶部附近：offset -= 20（下界 0），替换列表
 - 查询 / 刷新 / 新捕获：offset=0（第一页）
-- 换页后滚动位置回到顶部（ScrollTo 0,0）
+- **下翻**换页后滚动条回到**最顶部**（ScrollTo 0,0），从更旧一页的第一条继续读
+- **上翻**换页后滚动条回到**最底部**（ScrollTo 0,math.MaxFloat32），从更新一页的最后一条继续读
+- 换页后 500ms 冷却，避免同一次滚轮惯性触发反向翻页
 
 ### S2.2 契约
 
@@ -47,3 +49,5 @@ source: feature/beetclip-v1
 ## Journey log
 
 - 本地窗口化：UI 只保留一页，避免追加导致的内存与渲染堆积。
+- 修复下翻时不断弹回顶部：换页冷却 + 已在第一页时上翻为空操作。
+- 滚动落点随方向：下翻回顶、上翻回底（placeWindow）。
