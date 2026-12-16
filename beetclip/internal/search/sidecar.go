@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -38,17 +37,7 @@ type HealthResult struct {
 	Detail    string `json:"detail,omitempty"`
 }
 
-// IndexParams / SearchParams for sidecar methods.
-type IndexParams struct {
-	Docs []Doc `json:"docs"`
-}
-type DeleteParams struct {
-	IDs []string `json:"ids"`
-}
-type SearchParams struct {
-	Query string `json:"query"`
-	Limit int    `json:"limit"`
-}
+// SearchResult is the JSON body of a sidecar Search reply.
 type SearchResult struct {
 	Hits  []Hit `json:"hits"`
 	Total int   `json:"total"`
@@ -68,31 +57,6 @@ type Sidecar struct {
 	pending map[int64]chan RPCResponse
 	closed  bool
 	done    chan struct{}
-}
-
-// DiscoverSidecars finds executables under dir matching known names.
-func DiscoverSidecars(dir string) (map[string]string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return map[string]string{}, nil
-		}
-		return nil, err
-	}
-	out := map[string]string{}
-	for _, e := range entries {
-		if e.IsDir() {
-			continue
-		}
-		name := e.Name()
-		ext := filepath.Ext(name)
-		base := name[:len(name)-len(ext)]
-		if ext == ".exe" || ext == "" {
-			// accept meilisearch, redis (and any other dropped-in plugin exe)
-			out[base] = filepath.Join(dir, name)
-		}
-	}
-	return out, nil
 }
 
 // StartSidecar launches path with extra env and performs Health handshake.

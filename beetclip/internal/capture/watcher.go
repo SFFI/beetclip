@@ -17,13 +17,13 @@ import (
 
 // Options for the clipboard watcher.
 type Options struct {
-	ImageDir       string
-	MaxTextBytes   int64
-	IgnoreSelf     bool
-	Debounce       time.Duration
-	OnNewItem      func(it store.Item, created bool)
-	Router         *search.Router
-	Store          *store.Store
+	ImageDir     string
+	MaxTextBytes int64
+	IgnoreSelf   bool
+	Debounce     time.Duration
+	OnNewItem    func(it store.Item, created bool)
+	Router       *search.Router
+	Store        *store.Store
 }
 
 // Watcher polls/listens to the system clipboard and writes history.
@@ -101,7 +101,6 @@ func (w *Watcher) Stop() {
 // Pause / Resume temporary capture control (tray menu).
 func (w *Watcher) Pause()  { w.paused.Store(true) }
 func (w *Watcher) Resume() { w.paused.Store(false) }
-func (w *Watcher) Paused() bool { return w.paused.Load() }
 
 // MarkSelfWrite suppresses the next capture (when we write the clipboard ourselves).
 func (w *Watcher) MarkSelfWrite() {
@@ -191,11 +190,11 @@ func (w *Watcher) afterInsert(it store.Item, created bool) {
 			sd := make([]search.Doc, 0, len(docs))
 			for _, m := range docs {
 				doc := search.Doc{
-					ID:        str(m["id"]),
-					Kind:      str(m["kind"]),
-					Text:      str(m["text"]),
-					Note:      str(m["note"]),
-					CreatedAt: int64(num(m["created_at"])),
+					ID:         str(m["id"]),
+					Kind:       str(m["kind"]),
+					Text:       str(m["text"]),
+					Note:       str(m["note"]),
+					CreatedAt:  int64(num(m["created_at"])),
 					IsFavorite: boolOf(m["is_favorite"]),
 				}
 				if tags, ok := m["tags"].([]string); ok {

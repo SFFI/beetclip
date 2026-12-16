@@ -37,12 +37,7 @@ const (
 	settingHotkey      = "hotkey"
 	settingLimit       = "history_limit"
 	settingBackend     = "search_backend"
-	settingMeiliURL    = "meili_url"
-	settingMeiliKey    = "meili_key"
-	settingESURL       = "es_url"
-	settingESKey       = "es_api_key"
 	settingRedis       = "redis_addr"
-	settingMemcache    = "memcached_addr"
 	settingCloseAction = "close_action"
 	settingOpenLogin   = "open_at_login"
 	settingTab         = "ui_tab"
@@ -761,28 +756,6 @@ func hkDisplayFor(acc string) string {
 	return acc
 }
 
-// applyHotkeyFromRecorder installs the shortcut currently held in hotkeyKS.
-func (a *app) applyHotkeyFromRecorder() {
-	ks := a.hotkeyKS.Get()
-	ctx := context.Background()
-	if ks.IsZero() {
-		a.hotkey.Set("")
-		a.hkDisplay.Set("")
-		if registeredHotkey != "" {
-			mygo.GlobalShortcut.Unregister(registeredHotkey)
-			registeredHotkey = ""
-		}
-		_ = a.st.SetSetting(ctx, settingHotkey, "")
-		a.setStatus(locales.HotkeyCleared())
-		return
-	}
-	acc := ks.Accelerator()
-	if acc == "" {
-		acc = formatAccelerator(ks.Mods, ks.Key)
-	}
-	a.applyHotkeyString(acc)
-}
-
 // applyHotkeyString saves and registers an accelerator string (e.g. Ctrl+`).
 func (a *app) applyHotkeyString(acc string) {
 	acc = strings.TrimSpace(acc)
@@ -916,7 +889,6 @@ var (
 	pageStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(10))
 	muted     = s.TextColor(s.Palette.TextMuted)
 	titleSt   = s.Of(s.FontSize(20), s.FontWeight(s.Bold))
-	rowSt     = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(8), s.Align(s.Center))
 	cardSt    = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface))
 )
 
@@ -1283,12 +1255,6 @@ func (a *app) settingsView() {
 					})
 				})
 
-				// ui.Text(locales.NotesSection()).Style(s.FontWeight(s.Bold))
-				// ui.Text(locales.HintPluginSettings()).Style(muted)
-				// ui.Text(locales.HintFullText()).Style(muted)
-				// ui.Text(locales.HintCache()).Style(muted)
-				// ui.Text(locales.HintAI()).Style(muted)
-
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
 					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { a.applySettings() })
 					ui.Button(locales.TestConnection()).OnClick(func() {
@@ -1387,8 +1353,6 @@ var (
 	trayClickTimer *time.Timer
 	trayQuitting   atomic.Bool
 )
-
-func mainWindowRef() *mygo.Window { return mainWin }
 
 // quitFromTray tears down tray and exits. Exit(0) fallback if Quit stalls.
 func quitFromTray() {

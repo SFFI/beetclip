@@ -24,7 +24,7 @@ func (l *Local) Health(ctx context.Context) Health {
 	return Health{OK: err == nil, LatencyMS: time.Since(start).Milliseconds(), Detail: errText(err)}
 }
 
-func (l *Local) Index(ctx context.Context, docs []Doc) error  { return nil } // store is source of truth
+func (l *Local) Index(ctx context.Context, docs []Doc) error    { return nil } // store is source of truth
 func (l *Local) Delete(ctx context.Context, ids []string) error { return nil }
 
 func (l *Local) Search(ctx context.Context, query string, limit int) (Result, error) {
@@ -109,13 +109,6 @@ func (r *Router) IsActive(name string) bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.active != nil && r.active.Name() == name
-}
-
-// LastError returns last external failure, if any.
-func (r *Router) LastError() string {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-	return r.lastErr
 }
 
 func (r *Router) Health(ctx context.Context) Health {
@@ -212,15 +205,6 @@ func (r *Router) clearErr() {
 	r.mu.Lock()
 	r.lastErr = ""
 	r.mu.Unlock()
-}
-
-// FilterIDs keeps only ids present in hit set (helper for UI).
-func FilterIDs(hits []Hit) map[string]bool {
-	m := make(map[string]bool, len(hits))
-	for _, h := range hits {
-		m[h.ID] = true
-	}
-	return m
 }
 
 // NormalizeQuery trims spaces.
