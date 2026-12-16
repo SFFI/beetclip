@@ -239,6 +239,7 @@ func (a *app) refresh() {
 		a.status.Set(locales.LoadFailed(err.Error()))
 		return
 	}
+	a.resetListWindow()
 	a.moreAvail.Set(len(list) >= pageSize)
 	a.items.Set(list)
 	favs, err := a.st.ListPage(ctx, q, true, limit, 0)
@@ -984,8 +985,13 @@ func (a *app) historyView() {
 		ui.ScrollView().TrackScroll(a.listScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Effect(func() {
 				st := a.listScroll
-				if st != nil && st.MaxY() > 0 && st.Y() >= st.MaxY()-480 {
-					a.loadMoreItems()
+				if st != nil && st.MaxY() > 0 {
+					if st.Y() <= 80 {
+						a.loadPrevItems()
+					}
+					if st.Y() >= st.MaxY()-480 {
+						a.loadMoreItems()
+					}
 				}
 			})
 			ui.Dynamic(func() {
@@ -1008,8 +1014,13 @@ func (a *app) favoritesView() {
 		ui.ScrollView().TrackScroll(a.favScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Effect(func() {
 				st := a.favScroll
-				if st != nil && st.MaxY() > 0 && st.Y() >= st.MaxY()-480 {
-					a.loadMoreFavorites()
+				if st != nil && st.MaxY() > 0 {
+					if st.Y() <= 80 {
+						a.loadPrevFavorites()
+					}
+					if st.Y() >= st.MaxY()-480 {
+						a.loadMoreFavorites()
+					}
 				}
 			})
 			ui.Dynamic(func() {

@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -9,51 +9,68 @@ import (
 
 const pageSize = 20
 
-var listLoading atomic.Bool
-var favLoading atomic.Bool
+var (
+	listLoading atomic.Bool
+	favLoading  atomic.Bool
+	listOffset  atomic.Int64
+	favOffset   atomic.Int64
+)
 
-func (a *app) loadMoreItems() {
+func (a *app) loadListWindow(delta int) {
 	if !listLoading.CompareAndSwap(false, true) {
 		return
 	}
 	defer listLoading.Store(false)
-	if !a.moreAvail.Get() {
-		return
+	off := int(listOffset.Load()) + delta
+	if off < 0 {
+		off = 0
 	}
-	cur := a.items.Peek()
-	page, err := a.st.ListPage(context.Background(), a.query.Get(), false, pageSize, len(cur))
+	page, err := a.st.ListPage(context.Background(), a.query.Get(), false, pageSize, off)
 	if err != nil {
 		return
 	}
-	if len(page) == 0 {
-		a.moreAvail.Set(false)
+	if len(page) == 0 && delta > 0 {
 		return
 	}
-	a.items.Set(append(append([]store.Item{}, cur...), page...))
-	if len(page) < pageSize {
-		a.moreAvail.Set(false)
+	listOffset.Store(int64(off))
+	a.moreAvail.Set(len(page) >= pageSize)
+	a.items.Set(page)
+	if a.listScroll != nil {
+		a.listScroll.ScrollTo(0, 0)
 	}
 }
 
-func (a *app) loadMoreFavorites() {
+func (a *app) loadFavWindow(delta int) {
 	if !favLoading.CompareAndSwap(false, true) {
 		return
 	}
 	defer favLoading.Store(false)
-	if !a.moreAvail.Get() {
-		return
+	off := int(favOffset.Load()) + delta
+	if off < 0 {
+		off = 0
 	}
-	cur := a.favorites.Peek()
-	page, err := a.st.ListPage(context.Background(), a.query.Get(), true, pageSize, len(cur))
+	page, err := a.st.ListPage(context.Background(), a.query.Get(), true, pageSize, off)
 	if err != nil {
 		return
 	}
-	if len(page) == 0 {
-		a.moreAvail.Set(false)
+	if len(page) == 0 && delta > 0 {
 		return
 	}
-	a.favorites.Set(append(append([]store.Item{}, cur...), page...))
-	if len(page) < pageSize {
-		a.moreAvail.Set(false)
+	favOffset.Store(int64(off))
+	a.favorites.Set(page)
+	if a.favScroll != nil {
+		a.favScroll.ScrollTo(0, 0)
 	}
 }
+
+func (a *app) loadMoreItems()      { a.loadListWindow(pageSize) }
+func (a *app) loadPrevItems()     { a.loadListWindow(-pageSize) }
+func (a *app) loadMoreFavorites() { a.loadFavWindow(pageSize) }
+func (a *app) loadPrevFavorites() { a.loadFavWindow(-pageSize) }
+
+func (a *app) resetListWindow() {
+	listOffset.Store(0)
+	favOffset.Store(0)
+}
+
+var _ = store.Item{}
