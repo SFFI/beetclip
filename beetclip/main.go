@@ -69,6 +69,9 @@ type app struct {
 	backendName *ui.Signal[string]
 	activePlug  *ui.Signal[string] // "local" or plugin name currently running
 	limitStr    *ui.Signal[string]
+	moreAvail   *ui.Signal[bool]
+	listScroll  *ui.ScrollState
+	favScroll   *ui.ScrollState
 	closeAction *ui.Signal[string] // ask | tray | quit
 	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
 	openLogin   *ui.Signal[bool]   // start at login
@@ -180,6 +183,9 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		backendName: ui.NewSignal(backend),
 		activePlug:  ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:    ui.NewSignal(limit),
+		moreAvail:    ui.NewSignal(true),
+		listScroll:   ui.NewScrollState(),
+		favScroll:    ui.NewScrollState(),
 		closeAction: ui.NewSignal(closeAct),
 		pluginsOpen: ui.NewSignal(pluginsOpen),
 		openLogin:   ui.NewSignal(openLogin),
@@ -224,17 +230,18 @@ func (a *app) refresh() {
 				a.backendName.Set(res.Backend)
 			}
 		} else {
-			list, err = a.st.List(ctx, q, false, limit)
+			list, err = a.st.ListPage(ctx, q, false, limit, 0)
 		}
 	} else {
-		list, err = a.st.List(ctx, q, false, limit)
+		list, err = a.st.ListPage(ctx, q, false, limit, 0)
 	}
 	if err != nil {
 		a.status.Set(locales.LoadFailed(err.Error()))
 		return
 	}
+	a.moreAvail.Set(len(list) >= pageSize)
 	a.items.Set(list)
-	favs, err := a.st.List(ctx, q, true, limit)
+	favs, err := a.st.ListPage(ctx, q, true, limit, 0)
 	if err == nil {
 		a.favorites.Set(favs)
 	}
@@ -974,7 +981,13 @@ func (a *app) historyView() {
 			ui.Button(locales.ClearNonFav()).OnClick(func() { a.clearNonFav() })
 		})
 
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().TrackScroll(a.listScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.Effect(func() {
+				st := a.listScroll
+				if st != nil && st.MaxY() > 0 && st.Y() >= st.MaxY()-480 {
+					a.loadMoreItems()
+				}
+			})
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
@@ -992,7 +1005,13 @@ func (a *app) historyView() {
 func (a *app) favoritesView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 		ui.Text(locales.FavoritesHint()).Style(muted)
-		ui.ScrollView().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		ui.ScrollView().TrackScroll(a.favScroll).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+			ui.Effect(func() {
+				st := a.favScroll
+				if st != nil && st.MaxY() > 0 && st.Y() >= st.MaxY()-480 {
+					a.loadMoreFavorites()
+				}
+			})
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {

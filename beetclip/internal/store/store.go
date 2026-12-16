@@ -201,6 +201,11 @@ func (s *Store) GetItem(ctx context.Context, id string) (Item, error) {
 // List returns history newest-first. If favoritesOnly, only收藏 items.
 // query filters by substring on text or note when non-empty.
 func (s *Store) List(ctx context.Context, query string, favoritesOnly bool, limit int) ([]Item, error) {
+	return s.ListPage(ctx, query, favoritesOnly, limit, 0)
+}
+
+// ListPage returns a page of items (offset for pagination).
+func (s *Store) ListPage(ctx context.Context, query string, favoritesOnly bool, limit, offset int) ([]Item, error) {
 	if limit <= 0 {
 		limit = 200
 	}
@@ -221,8 +226,9 @@ func (s *Store) List(ctx context.Context, query string, favoritesOnly bool, limi
 		like := "%" + q + "%"
 		args = append(args, like, like)
 	}
-	sql += ` ORDER BY i.last_seen_at DESC LIMIT ?`
-	args = append(args, limit)
+	sql += ` ORDER BY i.last_seen_at DESC LIMIT ? OFFSET ?`
+	if offset < 0 { offset = 0 }
+	args = append(args, limit, offset)
 
 	rows, err := s.db.Query(ctx, sql, args...)
 	if err != nil {
