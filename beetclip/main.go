@@ -1511,6 +1511,7 @@ func main() {
 
 	a := newApp(st, rt, watcher, imagesDir, pluginDir)
 	currentApp = a
+	var stopKeyWatch func()
 
 	// try restore backend
 	if name, _ := st.GetSetting(context.Background(), settingBackend); name != "" && name != "local" {
@@ -1632,6 +1633,12 @@ func main() {
 
 		mainWin.Show()
 
+		keyToastInst := newKeyToast()
+		stopKeyWatch = winutil.WatchCopyPaste(
+			func() { keyToastInst.notify(keyToastCopyText) },
+			func() { keyToastInst.notify(keyToastPasteText) },
+		)
+
 		watcher.Start()
 		a.registerHotkey()
 		a.refresh()
@@ -1670,6 +1677,9 @@ func main() {
 
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
+	}
+	if stopKeyWatch != nil {
+		stopKeyWatch()
 	}
 	watcher.Stop()
 	rt.Close()

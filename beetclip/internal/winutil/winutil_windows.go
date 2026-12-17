@@ -23,6 +23,8 @@ const (
 	keyeventfKeyup   = 0x0002
 	keyeventfUnicode = 0x0004
 	vkControl        = 0x11
+	vkLControl       = 0xA2
+	vkRControl       = 0xA3
 	vkV              = 0x56
 )
 
@@ -112,13 +114,13 @@ func PasteInto(hwnd uintptr) bool {
 	// Small settle delay is caller's responsibility.
 	var inputs [6]input
 	// Ctrl down
-	inputs[0] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkControl}}
+	inputs[0] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkControl, dwExtraInfo: pasteInjected}}
 	// V down
-	inputs[1] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkV}}
+	inputs[1] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkV, dwExtraInfo: pasteInjected}}
 	// V up
-	inputs[2] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkV, dwFlags: keyeventfKeyup}}
+	inputs[2] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkV, dwFlags: keyeventfKeyup, dwExtraInfo: pasteInjected}}
 	// Ctrl up
-	inputs[3] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkControl, dwFlags: keyeventfKeyup}}
+	inputs[3] = input{inputType: inputKeyboard, ki: keyboardInput{wVk: vkControl, dwFlags: keyeventfKeyup, dwExtraInfo: pasteInjected}}
 	n, _, _ := procSendInput.Call(4, uintptr(unsafe.Pointer(&inputs[0])), uintptr(unsafe.Sizeof(inputs[0])))
 	return n >= 4
 }
