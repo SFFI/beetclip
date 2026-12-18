@@ -183,9 +183,9 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 		backendName: ui.NewSignal(backend),
 		activePlug:  ui.NewSignal(firstNonEmpty(backend, "local")),
 		limitStr:    ui.NewSignal(limit),
-		moreAvail:    ui.NewSignal(true),
-		listScroll:   ui.NewScrollState(),
-		favScroll:    ui.NewScrollState(),
+		moreAvail:   ui.NewSignal(true),
+		listScroll:  ui.NewScrollState(),
+		favScroll:   ui.NewScrollState(),
 		closeAction: ui.NewSignal(closeAct),
 		pluginsOpen: ui.NewSignal(pluginsOpen),
 		openLogin:   ui.NewSignal(openLogin),
@@ -900,6 +900,18 @@ var (
 	cardSt    = s.Of(s.Width(s.Fill), s.Padding(10), s.Gap(6), s.Radius(8), s.BorderWidth(1), s.BorderColor(s.Palette.Border), s.Background(s.Palette.Surface))
 )
 
+// appVersionLabel returns the running app version as shown in Settings.
+func appVersionLabel() string {
+	v := strings.TrimSpace(mygo.App.Version())
+	if v == "" {
+		return ""
+	}
+	if strings.HasPrefix(v, "v") || strings.HasPrefix(v, "V") {
+		return v
+	}
+	return "v" + v
+}
+
 func (a *app) view() {
 	// Fixed chrome on top; tab body is a single shrinking region so
 	// ScrollViews are clipped to the window and can scroll to the last row.
@@ -983,18 +995,18 @@ func (a *app) historyView() {
 		})
 
 		ui.ScrollView().TrackScroll(a.listScroll).OnScroll(func(ev ui.ScrollEvent) bool {
-				st := a.listScroll
-				if st == nil {
-					return false
-				}
-				_, dy := ev.Distance()
-				if dy > 0 && st.Y() >= st.MaxY()-480 {
-					a.loadMoreItems()
-				} else if dy < 0 && st.Y() <= 80 {
-					a.loadPrevItems()
-				}
+			st := a.listScroll
+			if st == nil {
 				return false
-			}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+			}
+			_, dy := ev.Distance()
+			if dy > 0 && st.Y() >= st.MaxY()-480 {
+				a.loadMoreItems()
+			} else if dy < 0 && st.Y() <= 80 {
+				a.loadPrevItems()
+			}
+			return false
+		}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
@@ -1013,18 +1025,18 @@ func (a *app) favoritesView() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 		ui.Text(locales.FavoritesHint()).Style(muted)
 		ui.ScrollView().TrackScroll(a.favScroll).OnScroll(func(ev ui.ScrollEvent) bool {
-				st := a.favScroll
-				if st == nil {
-					return false
-				}
-				_, dy := ev.Distance()
-				if dy > 0 && st.Y() >= st.MaxY()-480 {
-					a.loadMoreFavorites()
-				} else if dy < 0 && st.Y() <= 80 {
-					a.loadPrevFavorites()
-				}
+			st := a.favScroll
+			if st == nil {
 				return false
-			}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+			}
+			_, dy := ev.Distance()
+			if dy > 0 && st.Y() >= st.MaxY()-480 {
+				a.loadMoreFavorites()
+			} else if dy < 0 && st.Y() <= 80 {
+				a.loadPrevFavorites()
+			}
+			return false
+		}).Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {
@@ -1134,7 +1146,10 @@ func (a *app) settingsView() {
 				s.PaddingLeft(16),
 				s.PaddingRight(16),
 			).Children(func() {
-				ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+					ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
+					ui.Text(appVersionLabel()).Style(muted)
+				})
 
 				// Language switcher — buttons from catalogs on disk / built-in.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {

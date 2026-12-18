@@ -32,6 +32,21 @@ func TestToastLocales(t *testing.T) {
 	}
 }
 
+func TestAppVersionLabel(t *testing.T) {
+	orig := mygo.App.Version()
+	defer mygo.App.SetVersion(orig)
+	for _, tc := range []struct{ version, want string }{
+		{"1.3.0", "v1.3.0"},
+		{"v1.3.0", "v1.3.0"},
+		{"", ""},
+	} {
+		mygo.App.SetVersion(tc.version)
+		if got := appVersionLabel(); got != tc.want {
+			t.Errorf("appVersionLabel with version %q = %q, want %q", tc.version, got, tc.want)
+		}
+	}
+}
+
 func TestToastPosition(t *testing.T) {
 	area := mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}
 	cases := []struct {
