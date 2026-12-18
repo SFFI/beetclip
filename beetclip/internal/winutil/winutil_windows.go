@@ -25,6 +25,8 @@ const (
 	vkControl        = 0x11
 	vkLControl       = 0xA2
 	vkRControl       = 0xA3
+	vkLShift         = 0xA0
+	vkRShift         = 0xA1
 	vkV              = 0x56
 )
 

@@ -170,5 +170,9 @@
   "closeDialogDetail": "\"Minimize to tray\" keeps recording in the background; \"Quit\" exits the app.",
   "minimizeToTray": "Minimize to tray",
   "quitApp": "Quit",
-  "minimizedToTray": "Minimized to tray"
+  "minimizedToTray": "Minimized to tray",
+  "toastCopied": "Copied",
+  "toastPasting": "Pasting...",
+  "toastUndo": "Undone",
+  "toastSaved": "Saved"
 }

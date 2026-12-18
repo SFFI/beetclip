@@ -1634,9 +1634,11 @@ func main() {
 		mainWin.Show()
 
 		keyToastInst := newKeyToast()
-		stopKeyWatch = winutil.WatchCopyPaste(
-			func() { keyToastInst.notify(keyToastCopyText) },
-			func() { keyToastInst.notify(keyToastPasteText) },
+		stopKeyWatch = winutil.WatchKeyChords(
+			func() { keyToastInst.notify(locales.ToastCopied()) },
+			func() { keyToastInst.notify(locales.ToastPasting()) },
+			func() { keyToastInst.notify(locales.ToastUndo()) },
+			func() { keyToastInst.notify(locales.ToastSaved()) },
 		)
 
 		watcher.Start()

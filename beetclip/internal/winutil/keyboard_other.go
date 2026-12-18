@@ -8,7 +8,9 @@ type KeyChord uint8
 const (
 	ChordCopy KeyChord = iota + 1
 	ChordPaste
+	ChordUndo
+	ChordSave
 )
 
-// WatchCopyPaste is a no-op off Windows.
-func WatchCopyPaste(onCopy, onPaste func()) func() { return func() {} }
+// WatchKeyChords is a no-op off Windows.
+func WatchKeyChords(onCopy, onPaste, onUndo, onSave func()) func() { return func() {} }

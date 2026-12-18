@@ -170,5 +170,9 @@
   "closeDialogDetail": "「最小化到托盘」继续在后台记录剪贴板；「退出程序」将完全结束应用。",
   "minimizeToTray": "最小化到托盘",
   "quitApp": "退出程序",
-  "minimizedToTray": "已最小化到托盘"
+  "minimizedToTray": "已最小化到托盘",
+  "toastCopied": "复制",
+  "toastPasting": "粘贴",
+  "toastUndo": "撤回",
+  "toastSaved": "保存"
 }

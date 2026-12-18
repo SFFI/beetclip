@@ -17,6 +17,8 @@ type KeyChord uint8
 const (
 	ChordCopy KeyChord = iota + 1
 	ChordPaste
+	ChordUndo
+	ChordSave
 )
 
 const (
@@ -27,7 +29,10 @@ const (
 	wmSysKeyUp   = 0x0105
 	wmQuit       = 0x0012
 
-	vkC = 0x43
+	vkC     = 0x43
+	vkS     = 0x53
+	vkZ     = 0x5A
+	vkShift = 0x10
 
 	// pasteInjected marks the key events PasteInto sends so the watcher does
 	// not mistake the app's own paste for the user's.
@@ -73,15 +78,18 @@ var (
 	keyHookRunning  bool
 
 	// Touched only by the hook thread inside lowLevelKeyboardProc.
-	hookCtrlDown bool
-	hookCDown    bool
-	hookVDown    bool
+	hookCtrlDown  bool
+	hookShiftDown bool
+	hookCDown     bool
+	hookVDown     bool
+	hookZDown     bool
+	hookSDown     bool
 )
 
-// WatchCopyPaste reports Ctrl+C and Ctrl+V pressed in any application through
-// onCopy and onPaste. The events are delivered on a background goroutine. The
-// returned function stops watching.
-func WatchCopyPaste(onCopy, onPaste func()) func() {
+// WatchKeyChords reports Ctrl+C, Ctrl+V, Ctrl+Z and Ctrl+S pressed in any
+// application through the matching callback. The events are delivered on a
+// background goroutine. The returned function stops watching.
+func WatchKeyChords(onCopy, onPaste, onUndo, onSave func()) func() {
 	keyHookGuard.Lock()
 	defer keyHookGuard.Unlock()
 	if keyHookRunning {
@@ -100,6 +108,14 @@ func WatchCopyPaste(onCopy, onPaste func()) func() {
 			case ChordPaste:
 				if onPaste != nil {
 					onPaste()
+				}
+			case ChordUndo:
+				if onUndo != nil {
+					onUndo()
+				}
+			case ChordSave:
+				if onSave != nil {
+					onSave()
 				}
 			}
 		}
@@ -174,6 +190,8 @@ func lowLevelKeyboardProc(nCode, wParam, lParam uintptr) uintptr {
 				switch kb.VkCode {
 				case vkControl, vkLControl, vkRControl:
 					hookCtrlDown = down
+				case vkShift, vkLShift, vkRShift:
+					hookShiftDown = down
 				case vkC:
 					if down {
 						if hookCtrlDown && !hookCDown {
@@ -191,6 +209,25 @@ func lowLevelKeyboardProc(nCode, wParam, lParam uintptr) uintptr {
 						hookVDown = true
 					} else {
 						hookVDown = false
+					}
+				case vkZ:
+					if down {
+						// Ctrl+Shift+Z is redo in most apps, not undo.
+						if hookCtrlDown && !hookShiftDown && !hookZDown {
+							sendChord(ChordUndo)
+						}
+						hookZDown = true
+					} else {
+						hookZDown = false
+					}
+				case vkS:
+					if down {
+						if hookCtrlDown && !hookSDown {
+							sendChord(ChordSave)
+						}
+						hookSDown = true
+					} else {
+						hookSDown = false
 					}
 				}
 			}

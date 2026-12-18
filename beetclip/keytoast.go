@@ -10,9 +10,6 @@ import (
 )
 
 const (
-	keyToastCopyText  = "复制好了"
-	keyToastPasteText = "粘贴中..."
-
 	keyToastFontSize = 14 // DIPs
 	keyToastWidth    = 80
 	keyToastHeight   = 25

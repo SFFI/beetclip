@@ -3,8 +3,34 @@ package main
 import (
 	"testing"
 
+	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 )
+
+func TestToastLocales(t *testing.T) {
+	zh := locales.In("zh-Hans")
+	for _, tc := range []struct{ got, want string }{
+		{zh.ToastCopied(), "复制"},
+		{zh.ToastPasting(), "粘贴"},
+		{zh.ToastUndo(), "撤回"},
+		{zh.ToastSaved(), "保存"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("zh-Hans toast = %q, want %q", tc.got, tc.want)
+		}
+	}
+	en := locales.In("en")
+	for _, tc := range []struct{ got, want string }{
+		{en.ToastCopied(), "Copied"},
+		{en.ToastPasting(), "Pasting..."},
+		{en.ToastUndo(), "Undone"},
+		{en.ToastSaved(), "Saved"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("en toast = %q, want %q", tc.got, tc.want)
+		}
+	}
+}
 
 func TestToastPosition(t *testing.T) {
 	area := mygo.Rectangle{X: 0, Y: 0, Width: 1920, Height: 1080}

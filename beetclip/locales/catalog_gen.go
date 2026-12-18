@@ -1245,3 +1245,51 @@ func MinimizedToTray() string {
 func (msgs Messages) MinimizedToTray() string {
 	return Catalog.Format(msgs.locale, "minimizedToTray", nil)
 }
+
+// ToastCopied says "复制"
+// in the language the app shows.
+func ToastCopied() string {
+	return i18n.Say(func(l string) string { return In(l).ToastCopied() })
+}
+
+// ToastCopied says "复制"
+// in the language of msgs.
+func (msgs Messages) ToastCopied() string {
+	return Catalog.Format(msgs.locale, "toastCopied", nil)
+}
+
+// ToastPasting says "粘贴"
+// in the language the app shows.
+func ToastPasting() string {
+	return i18n.Say(func(l string) string { return In(l).ToastPasting() })
+}
+
+// ToastPasting says "粘贴"
+// in the language of msgs.
+func (msgs Messages) ToastPasting() string {
+	return Catalog.Format(msgs.locale, "toastPasting", nil)
+}
+
+// ToastUndo says "撤回"
+// in the language the app shows.
+func ToastUndo() string {
+	return i18n.Say(func(l string) string { return In(l).ToastUndo() })
+}
+
+// ToastUndo says "撤回"
+// in the language of msgs.
+func (msgs Messages) ToastUndo() string {
+	return Catalog.Format(msgs.locale, "toastUndo", nil)
+}
+
+// ToastSaved says "保存"
+// in the language the app shows.
+func ToastSaved() string {
+	return i18n.Say(func(l string) string { return In(l).ToastSaved() })
+}
+
+// ToastSaved says "保存"
+// in the language of msgs.
+func (msgs Messages) ToastSaved() string {
+	return Catalog.Format(msgs.locale, "toastSaved", nil)
+}
