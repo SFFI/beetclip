@@ -72,6 +72,10 @@ type app struct {
 	moreAvail   *ui.Signal[bool]
 	listScroll  *ui.ScrollState
 	favScroll   *ui.ScrollState
+	listRows    []ui.Element
+	favRows     []ui.Element
+	listMetrics rowMetrics
+	favMetrics  rowMetrics
 	closeAction *ui.Signal[string] // ask | tray | quit
 	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
 	openLogin   *ui.Signal[bool]   // start at login
@@ -211,7 +215,7 @@ func newApp(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, p
 func (a *app) refresh() {
 	ctx := context.Background()
 	q := a.query.Get()
-	limit := 80
+	limit := pageSize
 
 	// Prefer SearchRouter so external full-text backends actually serve queries.
 	var list []store.Item
@@ -1010,12 +1014,15 @@ func (a *app) historyView() {
 			ui.Dynamic(func() {
 				list := a.items.Get()
 				if len(list) == 0 {
+					a.listRows = nil
 					ui.Text(locales.EmptyHistory()).Style(muted)
 					return
 				}
+				rows := make([]ui.Element, 0, len(list))
 				for _, it := range list {
-					a.itemRow(it, false)
+					rows = append(rows, a.itemRow(it, false))
 				}
+				a.listRows = rows
 			})
 		})
 	})
@@ -1040,12 +1047,15 @@ func (a *app) favoritesView() {
 			ui.Dynamic(func() {
 				list := a.favorites.Get()
 				if len(list) == 0 {
+					a.favRows = nil
 					ui.Text(locales.EmptyFavorites()).Style(muted)
 					return
 				}
+				rows := make([]ui.Element, 0, len(list))
 				for _, it := range list {
-					a.itemRow(it, true)
+					rows = append(rows, a.itemRow(it, true))
 				}
+				a.favRows = rows
 			})
 		})
 	})
@@ -1064,9 +1074,9 @@ var (
 		`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`))
 )
 
-func (a *app) itemRow(it store.Item, showNote bool) {
+func (a *app) itemRow(it store.Item, showNote bool) ui.Element {
 	// Whole card is clickable → copy (+ paste-to-input / tray when applicable).
-	ui.Column().Style(cardSt).Children(func() {
+	return ui.Column().Style(cardSt).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 			// No text/image type badge — only timestamp.
 			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
