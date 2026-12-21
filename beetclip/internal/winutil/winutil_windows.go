@@ -118,8 +118,9 @@ func Activate(hwnd uintptr) bool {
 }
 
 // IsPasteTarget reports whether hwnd accepts clipboard paste. Besides Win32
-// edit controls, Qt-rendered windows (WeChat, some Electron apps) expose their
-// whole window as the focused element instead of a child edit control.
+// edit controls, Qt-rendered windows (WeChat) and Chromium-rendered windows
+// (QQ, VS Code and its variants) expose their whole window as the focused
+// element instead of a child edit control.
 func IsPasteTarget(hwnd uintptr) bool {
 	if IsEditFocused(hwnd) {
 		return true
@@ -127,17 +128,25 @@ func IsPasteTarget(hwnd uintptr) bool {
 	if hwnd == 0 {
 		return false
 	}
+	name := windowClassName(hwnd)
+	return isQtWindowClass(name) || isChromiumPasteClass(name)
+}
+
+func windowClassName(hwnd uintptr) string {
 	var buf [128]uint16
 	r, _, _ := procGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
 	if r == 0 {
-		return false
+		return ""
 	}
-	name := syscall.UTF16ToString(buf[:r])
-	return isQtWindowClass(name)
+	return syscall.UTF16ToString(buf[:r])
 }
 
 func isQtWindowClass(name string) bool {
 	return strings.HasPrefix(name, "Qt5") || strings.HasPrefix(name, "Qt6")
+}
+
+func isChromiumPasteClass(name string) bool {
+	return strings.HasPrefix(name, "Chrome_WidgetWin_") || name == "Chrome_RenderWidgetHostHWND"
 }
 
 // PasteInto focuses hwnd and sends Ctrl+V. Best-effort.
