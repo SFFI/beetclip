@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -48,8 +49,8 @@ func newKeyToast() *keyToast {
 		DisableShadow:     true,
 		IgnoreMouseEvents: true,
 		Hidden:            true,
-		Vibrancy:          mygo.VibrancyGlassClear,
-		VibrancyTint:      "rgba(255, 255, 255, 0.06)",
+		Vibrancy:          mygo.VibrancyAcrylic,
+		VibrancyTint:      "rgba(255, 255, 255, 0.08)",
 		CornerRadius:      0,
 		Content:           ui.View(t.view),
 	})
@@ -60,10 +61,12 @@ func (t *keyToast) view() {
 	ui.Column().Style(
 		s.Width(keyToastWidth), s.Height(keyToastHeight),
 		s.Align(s.Center), s.Justify(s.Center),
-		s.Radius(0),
-		s.BorderWidth(1),
-		s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
-	).Children(func() {
+		s.Radius(10),
+	).Material(glass.Glass{
+		Style:   glass.Regular,
+		Clarity: 0.25,
+		Tint:    s.RGBA(255, 255, 255, 0.10),
+	}).Children(func() {
 		ui.Text(func() string { return t.text.Get() }).Style(
 			s.FontSize(keyToastFontSize),
 			s.FontWeight(s.Bold),
