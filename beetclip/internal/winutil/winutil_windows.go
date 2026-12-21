@@ -107,6 +107,39 @@ func isEditClass(hwnd uintptr) bool {
 	return l == "edit" || strings.HasPrefix(l, "richedit")
 }
 
+// Activate brings hwnd to the foreground and reports whether it is active.
+func Activate(hwnd uintptr) bool {
+	if hwnd == 0 {
+		return false
+	}
+	procSetForeground.Call(hwnd)
+	fg, _, _ := procGetForeground.Call()
+	return fg == hwnd
+}
+
+// IsPasteTarget reports whether hwnd accepts clipboard paste. Besides Win32
+// edit controls, Qt-rendered windows (WeChat, some Electron apps) expose their
+// whole window as the focused element instead of a child edit control.
+func IsPasteTarget(hwnd uintptr) bool {
+	if IsEditFocused(hwnd) {
+		return true
+	}
+	if hwnd == 0 {
+		return false
+	}
+	var buf [128]uint16
+	r, _, _ := procGetClassName.Call(hwnd, uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	if r == 0 {
+		return false
+	}
+	name := syscall.UTF16ToString(buf[:r])
+	return isQtWindowClass(name)
+}
+
+func isQtWindowClass(name string) bool {
+	return strings.HasPrefix(name, "Qt5") || strings.HasPrefix(name, "Qt6")
+}
+
 // PasteInto focuses hwnd and sends Ctrl+V. Best-effort.
 func PasteInto(hwnd uintptr) bool {
 	if hwnd == 0 {

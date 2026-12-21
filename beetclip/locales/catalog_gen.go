@@ -1293,3 +1293,51 @@ func ToastSaved() string {
 func (msgs Messages) ToastSaved() string {
 	return Catalog.Format(msgs.locale, "toastSaved", nil)
 }
+
+// QuickPick says "快速选择"
+// in the language the app shows.
+func QuickPick() string {
+	return i18n.Say(func(l string) string { return In(l).QuickPick() })
+}
+
+// QuickPick says "快速选择"
+// in the language of msgs.
+func (msgs Messages) QuickPick() string {
+	return Catalog.Format(msgs.locale, "quickPick", nil)
+}
+
+// QuickPickTitle says "最近复制"
+// in the language the app shows.
+func QuickPickTitle() string {
+	return i18n.Say(func(l string) string { return In(l).QuickPickTitle() })
+}
+
+// QuickPickTitle says "最近复制"
+// in the language of msgs.
+func (msgs Messages) QuickPickTitle() string {
+	return Catalog.Format(msgs.locale, "quickPickTitle", nil)
+}
+
+// QuickPickHint says "点击条目，自动填入当前输入框"
+// in the language the app shows.
+func QuickPickHint() string {
+	return i18n.Say(func(l string) string { return In(l).QuickPickHint() })
+}
+
+// QuickPickHint says "点击条目，自动填入当前输入框"
+// in the language of msgs.
+func (msgs Messages) QuickPickHint() string {
+	return Catalog.Format(msgs.locale, "quickPickHint", nil)
+}
+
+// QuickPickEmpty says "暂无历史"
+// in the language the app shows.
+func QuickPickEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).QuickPickEmpty() })
+}
+
+// QuickPickEmpty says "暂无历史"
+// in the language of msgs.
+func (msgs Messages) QuickPickEmpty() string {
+	return Catalog.Format(msgs.locale, "quickPickEmpty", nil)
+}

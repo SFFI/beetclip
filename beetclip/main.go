@@ -76,6 +76,7 @@ type app struct {
 	favRows     []ui.Element
 	listMetrics rowMetrics
 	favMetrics  rowMetrics
+	quick       *quickPicker
 	closeAction *ui.Signal[string] // ask | tray | quit
 	pluginsOpen *ui.Signal[bool]   // expand other-plugin list
 	openLogin   *ui.Signal[bool]   // start at login
@@ -288,7 +289,7 @@ func (a *app) onItemClick(it store.Item) {
 	if prev == 0 {
 		prev = winutil.Foreground()
 	}
-	if winutil.IsEditFocused(prev) {
+	if winutil.IsPasteTarget(prev) {
 		// Brief delay so clipboard write settles before Ctrl+V.
 		go func(hwnd uintptr) {
 			time.Sleep(80 * time.Millisecond)
@@ -876,7 +877,7 @@ func (a *app) registerHotkey() {
 	var lastErr error
 	for _, acc := range candidates {
 		err := mygo.GlobalShortcut.Register(acc, func() {
-			showMain()
+			a.showQuickPicker()
 		})
 		if err == nil {
 			registeredHotkey = acc
@@ -1061,6 +1062,14 @@ func (a *app) favoritesView() {
 	})
 }
 
+func (a *app) showQuickPicker() {
+	if a != nil && a.quick != nil {
+		a.quick.show()
+		return
+	}
+	showMain()
+}
+
 // --- SVG icon buttons (top-right of each history card) ---
 
 var (
@@ -1076,7 +1085,12 @@ var (
 
 func (a *app) itemRow(it store.Item, showNote bool) ui.Element {
 	// Whole card is clickable → copy (+ paste-to-input / tray when applicable).
-	return ui.Column().Style(cardSt).Children(func() {
+	st := cardSt
+	if !showNote {
+		// History cards sit a little farther apart than favorite cards.
+		st = s.Of(cardSt, s.MarginBottom(4))
+	}
+	return ui.Column().Style(st).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 			// No text/image type badge — only timestamp.
 			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)
@@ -1551,6 +1565,9 @@ func main() {
 			{Label: locales.TrayOpen(), Click: func(*mygo.MenuItem, *mygo.Window) {
 				showMain()
 			}},
+			{Label: locales.QuickPick(), Click: func(*mygo.MenuItem, *mygo.Window) {
+				a.showQuickPicker()
+			}},
 			{Label: locales.CheckUpdates(), Click: func(*mygo.MenuItem, *mygo.Window) {
 				updater.CheckForUpdates()
 			}},
@@ -1657,6 +1674,8 @@ func main() {
 		})
 
 		mainWin.Show()
+
+		a.quick = newQuickPicker(a)
 
 		keyToastInst := newKeyToast()
 		stopKeyWatch = winutil.WatchKeyChords(

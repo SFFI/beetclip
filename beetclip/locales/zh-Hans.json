@@ -174,5 +174,9 @@
   "toastCopied": "复制",
   "toastPasting": "粘贴",
   "toastUndo": "撤回",
-  "toastSaved": "保存"
+  "toastSaved": "保存",
+  "quickPick": "快速选择",
+  "quickPickTitle": "最近复制",
+  "quickPickHint": "点击条目，自动填入当前输入框",
+  "quickPickEmpty": "暂无历史"
 }

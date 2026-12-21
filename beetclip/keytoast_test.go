@@ -30,6 +30,23 @@ func TestToastLocales(t *testing.T) {
 			t.Errorf("en toast = %q, want %q", tc.got, tc.want)
 		}
 	}
+	for _, tc := range []struct{ got, want string }{
+		{zh.QuickPickTitle(), "最近复制"},
+		{zh.QuickPickHint(), "点击条目，自动填入当前输入框"},
+		{zh.QuickPickEmpty(), "暂无历史"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("zh-Hans quick picker = %q, want %q", tc.got, tc.want)
+		}
+	}
+	for _, tc := range []struct{ got, want string }{
+		{en.QuickPickTitle(), "Recent copies"},
+		{en.QuickPickEmpty(), "No history yet"},
+	} {
+		if tc.got != tc.want {
+			t.Errorf("en quick picker = %q, want %q", tc.got, tc.want)
+		}
+	}
 }
 
 func TestAppVersionLabel(t *testing.T) {

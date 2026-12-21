@@ -174,5 +174,9 @@
   "toastCopied": "Copied",
   "toastPasting": "Pasting...",
   "toastUndo": "Undone",
-  "toastSaved": "Saved"
+  "toastSaved": "Saved",
+  "quickPick": "Quick pick",
+  "quickPickTitle": "Recent copies",
+  "quickPickHint": "Click an item to fill the focused input",
+  "quickPickEmpty": "No history yet"
 }
