@@ -156,10 +156,25 @@ func (p *quickPicker) view() {
 }
 
 func (p *quickPicker) row(i int, it store.Item) ui.Element {
-	text := strings.ReplaceAll(it.Preview(120), "\n", " ")
-	if it.Kind == store.KindImage {
-		text = locales.ImagePlaceholder()
+	if it.Kind == store.KindImage && it.ThumbPath != "" {
+		return ui.ButtonBase().Style(
+			s.Width(s.Fill), s.Padding(8), s.Radius(6),
+			s.Hover(s.Background(s.Palette.Background)),
+		).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+				if bm := thumbs.thumbnail(it.ThumbPath); bm != nil {
+					ui.Image(bm).Style(s.Width(80), s.Height(80), s.Radius(4))
+				} else {
+					ui.Text(locales.ImagePlaceholder()).Style(muted)
+				}
+				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+					ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted, s.FontSize(11))
+					ui.Text(locales.ImagePlaceholder()).Style(muted)
+				})
+			})
+		}).OnClick(func() { p.choose(i) })
 	}
+	text := strings.ReplaceAll(it.Preview(120), "\n", " ")
 	return ui.ButtonBase().Style(
 		s.Width(s.Fill), s.Padding(8), s.Radius(6),
 		s.Hover(s.Background(s.Palette.Background)),
