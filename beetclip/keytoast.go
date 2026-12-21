@@ -3,6 +3,7 @@ package main
 import (
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -11,7 +12,7 @@ import (
 
 const (
 	keyToastFontSize = 12 // DIPs
-	keyToastWidth    = 60
+	keyToastWidth    = 40
 	keyToastHeight   = 20
 	keyToastOffsetX  = 16
 	keyToastOffsetY  = 20
@@ -44,11 +45,12 @@ func newKeyToast() *keyToast {
 		DisableMinimize:   true,
 		DisableMaximize:   true,
 		DisableFocus:      true,
+		DisableShadow:     true,
 		IgnoreMouseEvents: true,
 		Hidden:            true,
 		Vibrancy:          mygo.VibrancyGlassClear,
-		VibrancyTint:      "rgba(255, 255, 255, 0.12)",
-		CornerRadius:      10,
+		VibrancyTint:      "rgba(255, 255, 255, 0.06)",
+		CornerRadius:      0,
 		Content:           ui.View(t.view),
 	})
 	return t
@@ -56,12 +58,11 @@ func newKeyToast() *keyToast {
 
 func (t *keyToast) view() {
 	ui.Column().Style(
-		s.Width(s.Fill), s.Height(s.Fill),
+		s.Width(keyToastWidth), s.Height(keyToastHeight),
 		s.Align(s.Center), s.Justify(s.Center),
-		s.Radius(10),
-		s.Background(s.RGBA(255, 255, 255, 0.06)),
+		s.Radius(0),
 		s.BorderWidth(1),
-		s.BorderColor(s.RGBA(255, 255, 255, 0.16)),
+		s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
 	).Children(func() {
 		ui.Text(func() string { return t.text.Get() }).Style(
 			s.FontSize(keyToastFontSize),
@@ -72,13 +73,26 @@ func (t *keyToast) view() {
 }
 
 // notify shows msg beside the pointer and keeps it there for keyToastDuration.
+func toastWidth(msg string) int {
+	n := utf8.RuneCountInString(msg)
+	if n <= 2 {
+		return keyToastWidth
+	}
+	w := keyToastWidth + (n-2)*9
+	if w > 120 {
+		w = 120
+	}
+	return w
+}
+
 func (t *keyToast) notify(msg string) {
 	if t == nil || t.win == nil {
 		return
 	}
 	p := mygo.Screen.CursorScreenPoint()
 	d := mygo.Screen.DisplayNearestPoint(p)
-	x, y := toastPosition(p, d.WorkArea, keyToastWidth, keyToastHeight)
+	w := toastWidth(msg)
+	x, y := toastPosition(p, d.WorkArea, w, keyToastHeight)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -88,6 +102,7 @@ func (t *keyToast) notify(msg string) {
 	t.gen++
 	gen := t.gen
 	t.win.Update(func() { t.text.Set(msg) })
+	t.win.SetSize(w, keyToastHeight)
 	t.win.SetPosition(x, y)
 	t.win.ShowInactive()
 	t.timer = time.AfterFunc(keyToastDuration, func() { t.dismiss(gen) })
