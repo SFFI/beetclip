@@ -10,9 +10,9 @@ import (
 )
 
 const (
-	keyToastFontSize = 14 // DIPs
-	keyToastWidth    = 80
-	keyToastHeight   = 25
+	keyToastFontSize = 12 // DIPs
+	keyToastWidth    = 60
+	keyToastHeight   = 20
 	keyToastOffsetX  = 16
 	keyToastOffsetY  = 20
 	keyToastDuration = 1400 * time.Millisecond
@@ -44,9 +44,11 @@ func newKeyToast() *keyToast {
 		DisableMinimize:   true,
 		DisableMaximize:   true,
 		DisableFocus:      true,
-		DisableShadow:     true,
 		IgnoreMouseEvents: true,
 		Hidden:            true,
+		Vibrancy:          mygo.VibrancyGlassClear,
+		VibrancyTint:      "rgba(255, 255, 255, 0.12)",
+		CornerRadius:      10,
 		Content:           ui.View(t.view),
 	})
 	return t
@@ -56,8 +58,8 @@ func (t *keyToast) view() {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Align(s.Center), s.Justify(s.Center),
-		s.Radius(keyToastHeight/2),
-		s.Background(s.RGBA(28, 28, 30, 0.92)),
+		s.Radius(10),
+		s.Background(s.RGBA(255, 255, 255, 0.06)),
 		s.BorderWidth(1),
 		s.BorderColor(s.RGBA(255, 255, 255, 0.16)),
 	).Children(func() {

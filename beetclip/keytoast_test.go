@@ -74,9 +74,9 @@ func TestToastPosition(t *testing.T) {
 		wantY  int
 	}{
 		{"below-right of pointer", mygo.Point{X: 900, Y: 500}, area, 916, 520},
-		{"flips left at right edge", mygo.Point{X: 1900, Y: 500}, area, 1808, 520},
-		{"flips above at bottom edge", mygo.Point{X: 900, Y: 1070}, area, 916, 1033},
-		{"flips both at bottom-right", mygo.Point{X: 1900, Y: 1070}, area, 1808, 1033},
+		{"flips left at right edge", mygo.Point{X: 1900, Y: 500}, area, 1828, 520},
+		{"flips above at bottom edge", mygo.Point{X: 900, Y: 1070}, area, 916, 1038},
+		{"flips both at bottom-right", mygo.Point{X: 1900, Y: 1070}, area, 1828, 1038},
 		{"clamps inside tiny work area", mygo.Point{X: 40, Y: 12}, mygo.Rectangle{X: 0, Y: 0, Width: 80, Height: 25}, 8, 8},
 		{"falls back without display info", mygo.Point{X: 100, Y: 200}, mygo.Rectangle{}, 116, 220},
 		{"respects work area offset", mygo.Point{X: 2000, Y: 100}, mygo.Rectangle{X: 1920, Y: 0, Width: 1920, Height: 1080}, 2016, 120},
