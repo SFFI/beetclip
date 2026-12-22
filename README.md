@@ -10,6 +10,12 @@
 
 ---
 
+## 反馈渠道
+
+- **Telegram 群**：[https://t.me/+jpvzyMt3XQxjYWQ1](https://t.me/+jpvzyMt3XQxjYWQ1)
+
+---
+
 ## 为什么是 BeetClip（与 Beetroot 的不同）
 
 | 维度 | Beetroot（参考） | BeetClip |
