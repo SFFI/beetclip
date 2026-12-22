@@ -5,13 +5,18 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/beetclip/beetclip/internal/appcore"
 	"github.com/beetclip/beetclip/internal/capture"
+	"github.com/beetclip/beetclip/internal/favorites"
+	"github.com/beetclip/beetclip/internal/history"
 	"github.com/beetclip/beetclip/internal/search"
+	"github.com/beetclip/beetclip/internal/settings"
+	"github.com/beetclip/beetclip/internal/shell"
 	"github.com/beetclip/beetclip/internal/store"
 	"github.com/egoist/mygo/ui"
 )
 
-func testApp(t *testing.T) *app {
+func testApp(t *testing.T) *appcore.App {
 	t.Helper()
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
 	if err != nil {
@@ -20,14 +25,18 @@ func testApp(t *testing.T) *app {
 	t.Cleanup(func() { st.Close() })
 	rt := search.NewRouter(search.NewLocal(st))
 	w := capture.NewWatcher(capture.Options{Store: st, Router: rt})
-	return newApp(st, rt, w, t.TempDir(), t.TempDir())
+	return appcore.New(st, rt, w, t.TempDir(), t.TempDir())
 }
 
 // The view runs without a window in tests.
 func TestViewRenders(t *testing.T) {
 	a := testApp(t)
-	a.refresh()
-	tt := ui.NewTester(a.view, 560, 720)
+	a.Refresh()
+	h := history.NewPanel(a)
+	f := favorites.NewPanel(a)
+	st := settings.NewPanel(a)
+	shellPanel := shell.NewPanel(a, h, f, st)
+	tt := ui.NewTester(shellPanel.View, 560, 720)
 	if !tt.HasText("BeetClip") {
 		t.Errorf("missing title, texts %q", tt.Texts())
 	}
@@ -39,22 +48,22 @@ func TestViewRenders(t *testing.T) {
 func TestFavoriteNoteValidation(t *testing.T) {
 	a := testApp(t)
 	ctx := context.Background()
-	it, _, err := a.st.UpsertFromCapture(ctx, store.KindText, "x", store.HashText("x"), "", "", 1)
+	it, _, err := a.St.UpsertFromCapture(ctx, store.KindText, "x", store.HashText("x"), "", "", 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	a.favItemID.Set(it.ID)
-	a.favNote.Set("   ")
-	a.saveFavorite()
-	if a.favError.Get() == "" {
+	a.FavItemID.Set(it.ID)
+	a.FavNote.Set("   ")
+	a.SaveFavorite()
+	if a.FavError.Get() == "" {
 		t.Fatal("expected note required error")
 	}
-	a.favNote.Set("ok note")
-	a.saveFavorite()
-	if a.favOpen.Get() {
+	a.FavNote.Set("ok note")
+	a.SaveFavorite()
+	if a.FavOpen.Get() {
 		t.Fatal("dialog should close after save")
 	}
-	got, err := a.st.GetItem(ctx, it.ID)
+	got, err := a.St.GetItem(ctx, it.ID)
 	if err != nil || !got.IsFavorite || got.Note != "ok note" {
 		t.Fatalf("favorite not saved: %+v err=%v", got, err)
 	}

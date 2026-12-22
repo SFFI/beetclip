@@ -1,4 +1,4 @@
-package main
+package appcore
 
 import (
 	"testing"
@@ -14,7 +14,7 @@ func TestPageWindowSize(t *testing.T) {
 
 func TestRowMetricsBlockHeight(t *testing.T) {
 	items := []store.Item{{ID: "a"}, {ID: "b"}, {ID: "c"}}
-	m := rowMetrics{
+	m := RowMetrics{
 		heights:  map[string]float32{"a": 10, "b": 20, "c": 30},
 		gap:      5,
 		gapKnown: true,

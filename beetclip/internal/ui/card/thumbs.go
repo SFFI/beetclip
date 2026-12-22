@@ -1,16 +1,12 @@
-package main
+package card
 
 import (
-	"context"
-	"fmt"
-	"strconv"
+	"os"
 	"sync"
-	"sync/atomic"
 
 	"github.com/egoist/mygo/ui"
 )
 
-// thumbCache keeps decoded thumbnails so list rebuilds do not re-decode.
 type thumbCache struct {
 	mu    sync.Mutex
 	items map[string]*ui.Bitmap
@@ -20,6 +16,9 @@ type thumbCache struct {
 
 var thumbs = &thumbCache{items: map[string]*ui.Bitmap{}, max: 64}
 
+// Thumbnail decodes and caches an item thumbnail.
+func Thumbnail(path string) *ui.Bitmap { return thumbs.thumbnail(path) }
+
 func (c *thumbCache) thumbnail(path string) *ui.Bitmap {
 	c.mu.Lock()
 	if bm, ok := c.items[path]; ok {
@@ -27,8 +26,8 @@ func (c *thumbCache) thumbnail(path string) *ui.Bitmap {
 		return bm
 	}
 	c.mu.Unlock()
-	data := mustRead(path)
-	if len(data) == 0 {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) == 0 {
 		return nil
 	}
 	bm, err := ui.DecodeBitmapScaled(data, 128)
@@ -52,23 +51,4 @@ func (c *thumbCache) thumbnail(path string) *ui.Bitmap {
 	}
 	c.mu.Unlock()
 	return bm
-}
-
-var lastListSig atomic.Value
-
-func (a *app) refreshIfChanged() {
-	ctx := context.Background()
-	list, err := a.st.List(ctx, "", false, 80)
-	if err != nil {
-		return
-	}
-	sig := fmt.Sprintf("%d", len(list))
-	if len(list) > 0 {
-		sig += ":" + list[0].ID + ":" + strconv.FormatInt(list[0].LastSeenAt.UnixNano(), 10)
-	}
-	if lastListSig.Load() == sig {
-		return
-	}
-	lastListSig.Store(sig)
-	a.refresh()
 }

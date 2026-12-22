@@ -1,4 +1,4 @@
-package main
+package appcore
 
 import (
 	"context"
@@ -33,14 +33,14 @@ func windowLocked() { windowLockAt.Store(time.Now().UnixMilli()) }
 
 // rowMetrics remembers laid-out row heights so a page sliding in can be
 // measured before the frame that lays it out.
-type rowMetrics struct {
+type RowMetrics struct {
 	width    float32
 	heights  map[string]float32
 	gap      float32
 	gapKnown bool
 }
 
-func (m *rowMetrics) reset() {
+func (m *RowMetrics) reset() {
 	m.width = 0
 	m.heights = nil
 	m.gap = 0
@@ -48,7 +48,7 @@ func (m *rowMetrics) reset() {
 }
 
 // record reads the current rows' laid-out heights and the gap between rows.
-func (m *rowMetrics) record(items []store.Item, rows []ui.Element) {
+func (m *RowMetrics) record(items []store.Item, rows []ui.Element) {
 	if len(items) == 0 || len(rows) != len(items) {
 		return
 	}
@@ -81,7 +81,7 @@ func (m *rowMetrics) record(items []store.Item, rows []ui.Element) {
 
 // blockHeight returns the vertical space a run of rows takes, including the
 // gap to the row after it, when every row was measured at the current width.
-func (m *rowMetrics) blockHeight(items []store.Item) (float32, bool) {
+func (m *RowMetrics) blockHeight(items []store.Item) (float32, bool) {
 	if len(items) == 0 {
 		return 0, true
 	}
@@ -117,12 +117,12 @@ func rowsShift(rows []ui.Element, k int) (float32, bool) {
 // window is full, and scrolling toward newer items drops the last page and
 // prepends the newer page. Scroll offset is shifted by the dropped/prepended
 // rows so the visible rows stay put.
-func (a *app) slideWindow(delta int, favorites bool) {
+func (a *App) slideWindow(delta int, favorites bool) {
 	loading, offset := &listLoading, &listOffset
-	items, scroll, rows, metrics := a.items, a.listScroll, &a.listRows, &a.listMetrics
+	items, scroll, rows, metrics := a.Items, a.ListScroll, &a.ListRows, &a.ListMetrics
 	if favorites {
 		loading, offset = &favLoading, &favOffset
-		items, scroll, rows, metrics = a.favorites, a.favScroll, &a.favRows, &a.favMetrics
+		items, scroll, rows, metrics = a.Favorites, a.FavScroll, &a.FavRows, &a.FavMetrics
 	}
 	if !loading.CompareAndSwap(false, true) {
 		return
@@ -147,11 +147,11 @@ func (a *app) slideWindow(delta int, favorites bool) {
 		oldY = scroll.Y()
 	}
 	ctx := context.Background()
-	q := a.query.Get()
+	q := a.Query.Get()
 
 	if delta > 0 {
 		end := curStart + len(curItems)
-		page, err := a.st.ListPage(ctx, q, favorites, pageSize, end)
+		page, err := a.St.ListPage(ctx, q, favorites, pageSize, end)
 		if err != nil || len(page) == 0 {
 			return
 		}
@@ -171,7 +171,7 @@ func (a *app) slideWindow(delta int, favorites bool) {
 		next = append(next, page...)
 		offset.Store(int64(curStart + drop))
 		windowLocked()
-		a.moreAvail.Set(len(page) >= pageSize)
+		a.MoreAvail.Set(len(page) >= pageSize)
 		items.Set(next)
 		if drop > 0 && ok && scroll != nil {
 			target := oldY - shift
@@ -187,7 +187,7 @@ func (a *app) slideWindow(delta int, favorites bool) {
 	if newStart < 0 {
 		newStart = 0
 	}
-	page, err := a.st.ListPage(ctx, q, favorites, pageSize, newStart)
+	page, err := a.St.ListPage(ctx, q, favorites, pageSize, newStart)
 	if err != nil || len(page) == 0 {
 		return
 	}
@@ -200,7 +200,7 @@ func (a *app) slideWindow(delta int, favorites bool) {
 	next = append(next, curItems[:keep]...)
 	offset.Store(int64(newStart))
 	windowLocked()
-	a.moreAvail.Set(true)
+	a.MoreAvail.Set(true)
 	items.Set(next)
 
 	if inserted, ok := metrics.blockHeight(page); ok && scroll != nil {
@@ -212,7 +212,7 @@ func (a *app) slideWindow(delta int, favorites bool) {
 
 // restoreAfterPrepend corrects the scroll position once prepended rows that
 // were never measured have been laid out, keeping the old first row anchored.
-func (a *app) restoreAfterPrepend(scroll *ui.ScrollState, rows *[]ui.Element, oldY float32, prepended int) {
+func (a *App) restoreAfterPrepend(scroll *ui.ScrollState, rows *[]ui.Element, oldY float32, prepended int) {
 	if scroll == nil || len(*rows) == 0 {
 		return
 	}
@@ -231,15 +231,15 @@ func (a *app) restoreAfterPrepend(scroll *ui.ScrollState, rows *[]ui.Element, ol
 	})
 }
 
-func (a *app) loadMoreItems()     { a.slideWindow(pageSize, false) }
-func (a *app) loadPrevItems()     { a.slideWindow(-pageSize, false) }
-func (a *app) loadMoreFavorites() { a.slideWindow(pageSize, true) }
-func (a *app) loadPrevFavorites() { a.slideWindow(-pageSize, true) }
+func (a *App) LoadMoreItems()     { a.slideWindow(pageSize, false) }
+func (a *App) LoadPrevItems()     { a.slideWindow(-pageSize, false) }
+func (a *App) LoadMoreFavorites() { a.slideWindow(pageSize, true) }
+func (a *App) LoadPrevFavorites() { a.slideWindow(-pageSize, true) }
 
-func (a *app) resetListWindow() {
+func (a *App) ResetListWindow() {
 	listOffset.Store(0)
 	favOffset.Store(0)
-	a.listRows, a.favRows = nil, nil
-	a.listMetrics.reset()
-	a.favMetrics.reset()
+	a.ListRows, a.FavRows = nil, nil
+	a.ListMetrics.reset()
+	a.FavMetrics.reset()
 }

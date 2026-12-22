@@ -1,4 +1,4 @@
-package main
+package history
 
 import (
 	"context"
@@ -6,7 +6,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/beetclip/beetclip/internal/appcore"
+	"github.com/beetclip/beetclip/internal/keytoast"
 	"github.com/beetclip/beetclip/internal/store"
+	"github.com/beetclip/beetclip/internal/ui/card"
 	"github.com/beetclip/beetclip/internal/winutil"
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
@@ -22,18 +25,28 @@ const (
 
 // quickPicker is a Win+V-like popup of recent clipboard history. Clicking an
 // item copies it and pastes it into the window that was focused before the
-// popup opened.
-type quickPicker struct {
-	app    *app
+// popup opened. The OS window is created lazily so headless tests that only
+// render views never block on the MyGo runtime.
+type QuickPicker struct {
+	app    *appcore.App
 	win    *mygo.Window
 	items  *ui.Store[[]store.Item]
 	target atomic.Uintptr
 }
 
-func newQuickPicker(a *app) *quickPicker {
-	p := &quickPicker{
+func New(a *appcore.App) *QuickPicker {
+	return &QuickPicker{
 		app:   a,
 		items: ui.NewStore([]store.Item{}),
+	}
+}
+
+func (p *QuickPicker) ensureWin() *mygo.Window {
+	if p == nil {
+		return nil
+	}
+	if p.win != nil {
+		return p.win
 	}
 	p.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:           "BeetClip",
@@ -50,38 +63,42 @@ func newQuickPicker(a *app) *quickPicker {
 		Content:         ui.View(p.view),
 	})
 	p.win.OnBlur(func() { p.win.Hide() })
-	return p
+	return p.win
 }
 
-func (p *quickPicker) show() {
-	if p == nil || p.win == nil {
+func (p *QuickPicker) Show() {
+	if p == nil {
 		return
 	}
-	if p.win.IsVisible() {
+	win := p.ensureWin()
+	if win == nil {
+		return
+	}
+	if win.IsVisible() {
 		p.hide()
 		return
 	}
 	p.target.Store(winutil.Foreground())
-	items, err := p.app.st.ListPage(context.Background(), "", false, quickPickerLimit, 0)
+	items, err := p.app.St.ListPage(context.Background(), "", false, quickPickerLimit, 0)
 	if err != nil {
 		items = nil
 	}
 	p.items.Set(items)
 	point := mygo.Screen.CursorScreenPoint()
 	area := mygo.Screen.DisplayNearestPoint(point).WorkArea
-	x, y := toastPosition(point, area, quickPickerWidth, quickPickerHeight)
-	p.win.SetPosition(x, y)
-	p.win.Show()
-	p.win.Focus()
+	x, y := keytoast.Position(point, area, quickPickerWidth, quickPickerHeight)
+	win.SetPosition(x, y)
+	win.Show()
+	win.Focus()
 }
 
-func (p *quickPicker) hide() {
+func (p *QuickPicker) hide() {
 	if p.win != nil {
 		p.win.Hide()
 	}
 }
 
-func (p *quickPicker) choose(i int) {
+func (p *QuickPicker) choose(i int) {
 	items := p.items.Peek()
 	if i < 0 || i >= len(items) {
 		return
@@ -89,7 +106,7 @@ func (p *quickPicker) choose(i int) {
 	it := items[i]
 	target := p.target.Load()
 	p.hide()
-	if !p.app.copyToClipboard(it) {
+	if !p.app.CopyToClipboard(it) {
 		return
 	}
 	if target == 0 || !winutil.IsPasteTarget(target) {
@@ -115,16 +132,16 @@ func (p *quickPicker) choose(i int) {
 }
 
 // openMain opens the full window while keeping the original paste target.
-func (p *quickPicker) openMain() {
+func (p *QuickPicker) openMain() {
 	target := p.target.Load()
 	p.hide()
-	showMain()
+	p.app.OpenMain()
 	if target != 0 && p.app != nil {
-		p.app.prevFocus = target
+		p.app.PrevFocus = target
 	}
 }
 
-func (p *quickPicker) view() {
+func (p *QuickPicker) view() {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(10), s.Gap(8),
@@ -155,14 +172,14 @@ func (p *quickPicker) view() {
 	})
 }
 
-func (p *quickPicker) row(i int, it store.Item) ui.Element {
+func (p *QuickPicker) row(i int, it store.Item) ui.Element {
 	if it.Kind == store.KindImage && it.ThumbPath != "" {
 		return ui.ButtonBase().Style(
 			s.Width(s.Fill), s.Padding(8), s.Radius(6),
 			s.Hover(s.Background(s.Palette.Background)),
 		).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				if bm := thumbs.thumbnail(it.ThumbPath); bm != nil {
+				if bm := card.Thumbnail(it.ThumbPath); bm != nil {
 					ui.Image(bm).Style(s.Width(80), s.Height(80), s.Radius(4))
 				} else {
 					ui.Text(locales.ImagePlaceholder()).Style(muted)

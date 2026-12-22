@@ -1,4 +1,4 @@
-package main
+package keytoast
 
 import (
 	"sync"
@@ -22,7 +22,7 @@ const (
 // keyToast is a small click-through, never-focused overlay window that
 // acknowledges a copy or paste right beside the pointer. One window is reused
 // for every message.
-type keyToast struct {
+type Toast struct {
 	win  *mygo.Window
 	text *ui.Signal[string]
 
@@ -31,8 +31,8 @@ type keyToast struct {
 	timer *time.Timer
 }
 
-func newKeyToast() *keyToast {
-	t := &keyToast{text: ui.NewSignal("")}
+func New() *Toast {
+	t := &Toast{text: ui.NewSignal("")}
 	t.win = mygo.NewWindow(mygo.WindowOptions{
 		Title:             "BeetClip",
 		Width:             keyToastWidth,
@@ -58,7 +58,7 @@ func newKeyToast() *keyToast {
 	return t
 }
 
-func (t *keyToast) view() {
+func (t *Toast) view() {
 	ui.Column().Style(
 		s.Width(keyToastWidth), s.Height(keyToastHeight),
 		s.Align(s.Center), s.Justify(s.Center),
@@ -86,14 +86,14 @@ func toastWidth(msg string) int {
 	return w
 }
 
-func (t *keyToast) notify(msg string) {
+func (t *Toast) Notify(msg string) {
 	if t == nil || t.win == nil {
 		return
 	}
 	p := mygo.Screen.CursorScreenPoint()
 	d := mygo.Screen.DisplayNearestPoint(p)
 	w := toastWidth(msg)
-	x, y := toastPosition(p, d.WorkArea, w, keyToastHeight)
+	x, y := Position(p, d.WorkArea, w, keyToastHeight)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -109,7 +109,7 @@ func (t *keyToast) notify(msg string) {
 	t.timer = time.AfterFunc(keyToastDuration, func() { t.dismiss(gen) })
 }
 
-func (t *keyToast) dismiss(gen uint64) {
+func (t *Toast) dismiss(gen uint64) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if t.gen != gen {
@@ -118,9 +118,9 @@ func (t *keyToast) dismiss(gen uint64) {
 	t.win.Hide()
 }
 
-// toastPosition places a w×h toast beside the pointer, flipping above or to
+// toastPosition places a w脳h toast beside the pointer, flipping above or to
 // the left and clamping inside area when the pointer is near an edge.
-func toastPosition(cursor mygo.Point, area mygo.Rectangle, w, h int) (int, int) {
+func Position(cursor mygo.Point, area mygo.Rectangle, w, h int) (int, int) {
 	if area.Width <= 0 || area.Height <= 0 {
 		return cursor.X + keyToastOffsetX, cursor.Y + keyToastOffsetY
 	}
