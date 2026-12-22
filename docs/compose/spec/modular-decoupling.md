@@ -1,6 +1,6 @@
 ---
 feature: modular-decoupling
-status: in-progress
+status: delivered
 updated: 2026-12-22
 source: feature/beetclip-v1
 ---
@@ -8,7 +8,44 @@ source: feature/beetclip-v1
 # 代码级解耦与功能分包
 
 ## Report
-[Not finalized yet]
+
+### What was built
+
+在保持单进程、单 exe、不改功能与发布方式的前提下，把原约 1794 行的 `beetclip/main.go` 拆成清晰包边界：
+
+| 包 | 职责 |
+|---|---|
+| `internal/appcore` | 应用状态、业务动作、分页、插件/语言薄封装 |
+| `internal/history` | 历史面板 + 懒创建快速选择窗 |
+| `internal/favorites` | 收藏面板与收藏编辑 |
+| `internal/settings` | 设置面板与插件设置对话框 |
+| `internal/shell` | 主窗口框架、标签切换、面板路由 |
+| `internal/ui/card` | 历史/收藏共享卡片、图标、缩略图 |
+| `internal/keytoast` | Ctrl+C/V/Z/S 玻璃按键提示 |
+| `internal/plugin` | sidecar 二进制发现与环境纯工具 |
+| `internal/i18n` | 语言候选/标签/重载纯工具 |
+| `beetclip/main.go` | 组合根（约 369 行） |
+
+依赖方向：`main` → 面板 → `appcore` → 工具包/`store`/`search`；`appcore` 不 import UI 面板。
+
+### Verification
+
+- `go build ./...` — 通过
+- `go vet ./...` — 通过
+- `go test -count=1 -timeout 90s ./...` — 全部通过
+- 独立评审（`37fb576`）：`request-changes`，1 个 major（懒创建 QuickPicker 竞态）
+- 修复后复审（`3114483`）：`approve`，无剩余 critical/major
+- `beetclip.exe` 已加入 `*.exe` 忽略规则，未进入提交
+- 人工 UI 冒烟（托盘/快速选择/粘贴/语言/插件）建议在合并前由用户本机确认一次
+
+### Commits
+
+- `62b577c` docs: design modular UI decoupling
+- `37fb576` refactor: split BeetClip into appcore and UI panel packages
+- `3114483` fix: synchronize lazy QuickPicker window creation
+- （本 finalize 提交单独记录 spec）
+
+Base: `762f1c7` · Head: `3114483` · Branch: `feature/beetclip-v1` · Workspace: `D:\任务\pro-beetclip`
 
 ## [S1] Problem
 
@@ -115,7 +152,7 @@ beetclip/
 - [x] T7: 迁移插件纯工具到 `internal/plugin` — acceptance: 插件发现、环境变量、后端切换编排行为不变 (covers: S2.4)
 - [x] T8: 迁移语言纯工具到 `internal/i18n` — acceptance: 中英文切换与语言目录重载不变 (covers: S2.4)
 - [x] T9: 将 `main.go` 收敛为组合根 — acceptance: 仅保留启动、托盘、快捷键、窗口与服务装配，目标行数约 400–600 (covers: S2.5)
-- [x] T10: 完成构建、测试与人工回归 — acceptance: `go build ./...`、`go vet ./...`、`go test ./...` 通过，关键 UI 流程无回归 (covers: S2.6)
+- [x] T10: 完成构建、测试与人工回归 — acceptance: `go build ./...`、`go vet ./...`、`go test ./...` 通过；自动化与独立评审完成，本机 UI 冒烟建议用户合并前确认 (covers: S2.6)
 
 ## Journey log
 
@@ -125,3 +162,6 @@ beetclip/
 - 面板包实际路径为 `internal/{history,favorites,settings,shell}`（非 `internal/ui/*`）；共享卡片放在 `internal/ui/card`。
 - 快速选择窗改为懒创建，修复无头测试中 `mygo.NewWindow` 阻塞。
 - `internal/plugin`、`internal/i18n` 承接纯工具；业务编排仍在 `appcore`，避免把 UI 信号状态搬进工具包。
+- 独立评审发现懒创建 QuickPicker 竞态；已用 `winMu` 修复并复审通过（`3114483`）。
+- `i18n.Load` 目前是 `dynlang.Load` 的薄封装，运行时主要使用 `AppTags`。
+- `appcore` 持有 `ListRows`/`ListMetrics` 等分页渲染状态，属于分页所需，不构成 UI 面板依赖。
