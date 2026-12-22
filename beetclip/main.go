@@ -114,30 +114,8 @@ func main() {
 
 	dataDir := appcore.UserDataDir()
 	imagesDir := filepath.Join(dataDir, "images")
-	pluginDir := filepath.Join(dataDir, "plugins", "search")
-	// also check install-relative plugins
-	if exe, err := os.Executable(); err == nil {
-		local := filepath.Join(filepath.Dir(exe), "plugins", "search")
-		if plugin.DirExists(local) {
-			pluginDir = local
-		}
-	}
 	_ = os.MkdirAll(imagesDir, 0o755)
-	_ = os.MkdirAll(pluginDir, 0o755)
-
-	dbPath := filepath.Join(dataDir, "beetclip.db")
-	st, err := store.Open(context.Background(), dbPath)
-	if err != nil {
-		log.Fatal(err)
-	}
-	local := search.NewLocal(st)
-	rt := search.NewRouter(local)
-
-	// Optional config.yaml: loaded at init; values written into settings store.
-	appcore.ApplyConfigYAML(st)
-
-	// discover sidecar binaries: install-relative, repo plugins/bin, user data plugins/search
-	pluginDir = plugin.FirstExistingDir(
+	pluginDir := plugin.FirstExistingDir(
 		filepath.Join(dataDir, "plugins", "search"),
 		filepath.Join(dataDir, "plugins", "bin"),
 	)
@@ -150,6 +128,18 @@ func main() {
 			pluginDir,
 		)
 	}
+	_ = os.MkdirAll(pluginDir, 0o755)
+
+	dbPath := filepath.Join(dataDir, "beetclip.db")
+	st, err := store.Open(context.Background(), dbPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	local := search.NewLocal(st)
+	rt := search.NewRouter(local)
+
+	// Optional config.yaml: loaded at init; values written into settings store.
+	appcore.ApplyConfigYAML(st)
 
 	watcher := capture.NewWatcher(capture.Options{
 		ImageDir:     imagesDir,

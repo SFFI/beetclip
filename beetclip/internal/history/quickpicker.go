@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -29,6 +30,7 @@ const (
 // render views never block on the MyGo runtime.
 type QuickPicker struct {
 	app    *appcore.App
+	winMu  sync.Mutex
 	win    *mygo.Window
 	items  *ui.Store[[]store.Item]
 	target atomic.Uintptr
@@ -45,6 +47,8 @@ func (p *QuickPicker) ensureWin() *mygo.Window {
 	if p == nil {
 		return nil
 	}
+	p.winMu.Lock()
+	defer p.winMu.Unlock()
 	if p.win != nil {
 		return p.win
 	}
@@ -62,7 +66,8 @@ func (p *QuickPicker) ensureWin() *mygo.Window {
 		Hidden:          true,
 		Content:         ui.View(p.view),
 	})
-	p.win.OnBlur(func() { p.win.Hide() })
+	win := p.win
+	p.win.OnBlur(func() { win.Hide() })
 	return p.win
 }
 
@@ -93,8 +98,14 @@ func (p *QuickPicker) Show() {
 }
 
 func (p *QuickPicker) hide() {
-	if p.win != nil {
-		p.win.Hide()
+	if p == nil {
+		return
+	}
+	p.winMu.Lock()
+	win := p.win
+	p.winMu.Unlock()
+	if win != nil {
+		win.Hide()
 	}
 }
 
