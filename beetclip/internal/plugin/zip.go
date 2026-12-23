@@ -78,6 +78,8 @@ func UnpackZip(zipPath, destDir string) (*UnpackResult, error) {
 		return nil, err
 	}
 
+	// Track actual written bytes (headers can understate size → zip bomb).
+	var written int64
 	for _, f := range names {
 		rel := strings.ReplaceAll(f.Name, `\`, "/")
 		if prefix, ok := topPrefixFor(names); ok && strings.HasPrefix(rel, prefix) {
@@ -93,8 +95,13 @@ func UnpackZip(zipPath, destDir string) (*UnpackResult, error) {
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return nil, err
 		}
-		if err := extractOne(f, target); err != nil {
+		n, err := extractOne(f, target, maxZipUnpacked-written)
+		if err != nil {
 			return nil, fmt.Errorf("extract %q: %w", f.Name, err)
+		}
+		written += n
+		if written > maxZipUnpacked {
+			return nil, fmt.Errorf("zip unpacked size exceeds %d bytes", maxZipUnpacked)
 		}
 	}
 
@@ -113,25 +120,32 @@ func UnpackZip(zipPath, destDir string) (*UnpackResult, error) {
 	return &UnpackResult{Root: root, Manifest: m, EntryPath: entryPath}, nil
 }
 
-func extractOne(f *zip.File, target string) error {
+func extractOne(f *zip.File, target string, budget int64) (int64, error) {
+	if budget <= 0 {
+		return 0, fmt.Errorf("zip unpacked size budget exceeded")
+	}
+	var limit int64 = maxEntrySize
+	if budget < limit {
+		limit = budget
+	}
 	rc, err := f.Open()
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer rc.Close()
 	out, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	defer out.Close()
-	n, err := io.Copy(out, io.LimitReader(rc, maxEntrySize+1))
+	n, err := io.Copy(out, io.LimitReader(rc, limit+1))
 	if err != nil {
-		return err
+		return 0, err
 	}
-	if n > maxEntrySize {
-		return fmt.Errorf("entry too large")
+	if n > limit {
+		return 0, fmt.Errorf("entry too large")
 	}
-	return nil
+	return n, nil
 }
 
 // singleTopPrefix returns "dir/" if all entries share one top-level directory

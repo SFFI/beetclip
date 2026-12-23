@@ -42,7 +42,10 @@ func (d *DefenderScanner) timeout() time.Duration {
 	return 30 * time.Second
 }
 
-// ScanFile best-effort scans path. Never panics; returns DefenderResult.
+// ScanFile best-effort scans path via Windows Defender MpCmdRun when present.
+// PowerShell file-target scan is not implemented (Start-MpScan cannot reliably
+// target a single custom path across Defender versions); that branch reports
+// unavailable. Never panics; returns DefenderResult.
 func (d *DefenderScanner) ScanFile(path string) *DefenderResult {
 	if runtime.GOOS != "windows" {
 		return &DefenderResult{Status: DefenderUnavailable, Detail: "not windows"}

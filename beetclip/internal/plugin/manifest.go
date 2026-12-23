@@ -28,6 +28,18 @@ type Manifest struct {
 
 var idRe = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]*$`)
 
+// reservedIDs are built-in backend names that must not be shadowed by imports.
+var reservedIDs = map[string]bool{
+	"local":       true,
+	"meilisearch": true,
+	"redis":       true,
+}
+
+// ReservedID reports whether id is built-in and cannot be imported.
+func ReservedID(id string) bool {
+	return reservedIDs[strings.ToLower(strings.TrimSpace(id))]
+}
+
 // ParseManifest decodes and validates manifest JSON (without hash/path checks).
 func ParseManifest(data []byte) (*Manifest, error) {
 	var m Manifest
@@ -59,6 +71,9 @@ func (m *Manifest) Validate() error {
 	}
 	if !idRe.MatchString(m.ID) {
 		return fmt.Errorf("invalid id %q", m.ID)
+	}
+	if ReservedID(m.ID) {
+		return fmt.Errorf("id %q is reserved for a built-in backend", m.ID)
 	}
 	if strings.TrimSpace(m.Name) == "" {
 		return fmt.Errorf("name is required")

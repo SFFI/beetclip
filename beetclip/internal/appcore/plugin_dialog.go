@@ -3,18 +3,27 @@ package appcore
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/beetclip/beetclip/internal/plugin"
 	"github.com/beetclip/beetclip/locales"
 	"github.com/egoist/mygo"
 )
 
+// importMu serializes confirm/cancel against a pending ImportResult.
+var importMu sync.Mutex
+
 // BeginPluginImport opens a file picker, scans the zip, and shows the report dialog.
+// Single-flight: a second click while one import is in progress is ignored.
 func (a *App) BeginPluginImport() {
 	if a == nil {
 		return
 	}
+	if !a.importInFlight.CompareAndSwap(false, true) {
+		return
+	}
 	go func() {
+		defer a.importInFlight.Store(false)
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 			Title: locales.ImportPlugin(),
 			Filters: []mygo.FileFilter{
@@ -45,7 +54,6 @@ func (a *App) ShowPluginImportReport(zipPath string) {
 		})
 		return
 	}
-	a.ImportZipPath = zipPath
 	lines := formatScanLines(res.Report)
 	level := plugin.LevelPass
 	if res.Report != nil {
@@ -56,6 +64,10 @@ func (a *App) ShowPluginImportReport(zipPath string) {
 		name = res.Report.Manifest.Name + " " + res.Report.Manifest.Version
 	}
 	a.updateUI(func() {
+		if a.ImportPending != nil && a.ImportPending != res {
+			a.CleanupPluginImport(a.ImportPending)
+		}
+		a.ImportZipPath = zipPath
 		a.ImportPending = res
 		a.ImportOpen.Set(true)
 		a.ImportTitle.Set(locales.ScanReportTitle() + " — " + name)
@@ -91,11 +103,15 @@ func (a *App) ConfirmPluginImport() {
 	if a == nil {
 		return
 	}
+	importMu.Lock()
+	defer importMu.Unlock()
+
 	if a.ImportPending == nil {
-		a.ClosePluginImport(true)
+		a.ImportOpen.Set(false)
 		return
 	}
-	rec, err := a.InstallPreparedPlugin(a.ImportPending)
+	pending := a.ImportPending
+	rec, err := a.InstallPreparedPlugin(pending)
 	if err != nil {
 		a.updateUI(func() {
 			a.ImportError.Set(err.Error())
@@ -117,6 +133,8 @@ func (a *App) ClosePluginImport(cancel bool) {
 	if a == nil {
 		return
 	}
+	importMu.Lock()
+	defer importMu.Unlock()
 	if cancel && a.ImportPending != nil {
 		a.CleanupPluginImport(a.ImportPending)
 	}

@@ -65,10 +65,6 @@ func PrepareZip(zipPath string, opts ImportOptions) (*ImportResult, error) {
 		res.TempRoot = ""
 		return res, nil
 	}
-	// Package root is where manifest lives (may be tmp/pkg or tmp/pkg/<dir>).
-	res.TempRoot = u.Root
-	// Keep parent for cleanup if root is nested.
-	parent := filepath.Dir(u.Root)
 	rep := StaticScan(u, opts.HostProto)
 	if opts.ScanDefender != nil && rep.AllowInstall() {
 		rep.Defender = ScanEntry(u.EntryPath, opts.ScanDefender)
@@ -85,16 +81,14 @@ func PrepareZip(zipPath string, opts ImportOptions) (*ImportResult, error) {
 	}
 	res.Report = rep
 	res.Err = nil
-	// Store parent temp so CleanupTemp can remove the whole tree.
 	res.TempRoot = tmp
-	// Prefer package root path for install rename.
 	res.pkgRoot = u.Root
-	_ = parent
 	return res, nil
 }
 
-// Install moves a prepared package into PluginsRoot/search/{id} and updates inventory.
-// Requires res.Report.AllowInstall().
+// Install stages the package under a sibling temp path, verifies the entry
+// hash, then swaps it into place so a failed install never deletes the prior
+// directory before the new tree is ready.
 func Install(res *ImportResult, opts ImportOptions) (*InstalledPlugin, error) {
 	if res == nil || res.Report == nil || res.InstalledP != nil {
 		return nil, fmt.Errorf("invalid import result")
@@ -106,37 +100,85 @@ func Install(res *ImportResult, opts ImportOptions) (*InstalledPlugin, error) {
 	if m == nil {
 		return nil, fmt.Errorf("manifest missing")
 	}
-	dest := InstallDir(opts.PluginsRoot, m.ID)
-	// Replace existing install of same id.
-	if err := os.RemoveAll(dest); err != nil {
-		return nil, err
+	if ReservedID(m.ID) {
+		return nil, fmt.Errorf("id %q is reserved", m.ID)
 	}
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
-		return nil, err
-	}
+
 	srcRoot := res.pkgRoot
 	if srcRoot == "" {
 		srcRoot = res.TempRoot
 	}
-	// Move package root (contains manifest + entry).
-	if err := os.Rename(srcRoot, dest); err != nil {
-		// Cross-device fallback: copy.
-		if err2 := copyDir(srcRoot, dest); err2 != nil {
-			return nil, fmt.Errorf("install: %v / copy: %v", err, err2)
+	dest := InstallDir(opts.PluginsRoot, m.ID)
+	parent := filepath.Dir(dest)
+	if err := os.MkdirAll(parent, 0o755); err != nil {
+		return nil, err
+	}
+
+	// Stage next to dest (same volume → rename is atomic-ish).
+	staging, err := os.MkdirTemp(parent, "."+m.ID+".new-*")
+	if err != nil {
+		return nil, err
+	}
+	// staging is empty dir; move package contents into staging/pkg then
+	// use staging as final root by renaming staging itself after fill.
+	// Simpler: copy tree into staging (staging becomes the package root).
+	if err := copyDir(srcRoot, staging); err != nil {
+		_ = os.RemoveAll(staging)
+		return nil, fmt.Errorf("stage: %w", err)
+	}
+
+	entryRel := m.EntrySlash()
+	stagedEntry, err := cleanJoin(staging, entryRel)
+	if err != nil {
+		_ = os.RemoveAll(staging)
+		return nil, err
+	}
+	sum, err := FileSHA256(stagedEntry)
+	if err != nil {
+		_ = os.RemoveAll(staging)
+		return nil, err
+	}
+	if !stringsEqualFold(sum, m.SHA256) {
+		_ = os.RemoveAll(staging)
+		return nil, fmt.Errorf("staged entry sha256 mismatch")
+	}
+
+	// Swap: move old aside only after staging is complete.
+	oldBackup := ""
+	if _, err := os.Stat(dest); err == nil {
+		oldBackup = dest + fmt.Sprintf(".old-%d", time.Now().UnixNano())
+		if err := os.Rename(dest, oldBackup); err != nil {
+			_ = os.RemoveAll(staging)
+			return nil, fmt.Errorf("backup existing: %w", err)
 		}
 	}
-	// Remove outer temp tree.
+	if err := os.Rename(staging, dest); err != nil {
+		// Cross-device fallback: copy staging → dest, then remove staging.
+		if err2 := copyDir(staging, dest); err2 != nil {
+			// Restore backup if we moved it away.
+			if oldBackup != "" {
+				_ = os.RemoveAll(dest)
+				_ = os.Rename(oldBackup, dest)
+			}
+			_ = os.RemoveAll(staging)
+			return nil, fmt.Errorf("install: %v / copy: %v", err, err2)
+		}
+		_ = os.RemoveAll(staging)
+	}
+	// Success: drop backup and outer temp.
+	if oldBackup != "" {
+		_ = os.RemoveAll(oldBackup)
+	}
 	_ = os.RemoveAll(res.TempRoot)
 	res.TempRoot = ""
 	res.pkgRoot = ""
 
-	entryRel := m.EntrySlash()
 	absEntry, err := cleanJoin(dest, entryRel)
 	if err != nil {
 		return nil, err
 	}
 	// Re-hash after install for inventory integrity.
-	sum, err := FileSHA256(absEntry)
+	sum, err = FileSHA256(absEntry)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +204,25 @@ func Install(res *ImportResult, opts ImportOptions) (*InstalledPlugin, error) {
 	res.Installed = true
 	res.InstalledP = &rec
 	return &rec, nil
+}
+
+func stringsEqualFold(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := 0; i < len(a); i++ {
+		ca, cb := a[i], b[i]
+		if 'A' <= ca && ca <= 'Z' {
+			ca += 'a' - 'A'
+		}
+		if 'A' <= cb && cb <= 'Z' {
+			cb += 'a' - 'A'
+		}
+		if ca != cb {
+			return false
+		}
+	}
+	return true
 }
 
 // Uninstall removes an imported plugin and inventory entry. Returns error if

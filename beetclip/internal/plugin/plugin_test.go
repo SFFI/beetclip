@@ -77,6 +77,9 @@ func TestParseManifestRejects(t *testing.T) {
 		{"not exe", func(m *Manifest) { m.Entry = "a.dll" }},
 		{"bad hash", func(m *Manifest) { m.SHA256 = "zz" }},
 		{"proto", func(m *Manifest) { m.Proto = 0 }},
+		{"reserved local", func(m *Manifest) { m.ID = "local" }},
+		{"reserved meilisearch", func(m *Manifest) { m.ID = "meilisearch" }},
+		{"reserved redis", func(m *Manifest) { m.ID = "redis" }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

@@ -137,7 +137,7 @@ Compress-Archive -Path manifest.json,README.md,my-plugin.exe -DestinationPath ..
    - PE 架构不匹配 → **警告**（不阻断）
    - 缺少 `README.md` → **警告**
 2. **Windows Defender（尽力）**
-   - 若本机存在 `MpCmdRun.exe`，对 entry 扫描
+   - 若本机存在 `MpCmdRun.exe`，对 entry 扫描（**仅 MpCmdRun 路径**；PowerShell 单文件扫描不保证可用）
    - 威胁 → **禁止安装**
    - 不可用 / 出错 → 记入报告，不阻断已通过的静态检查
    - **不**对接第三方杀软（360、火绒等）
