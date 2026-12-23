@@ -97,6 +97,15 @@ type App struct {
 	PlugTesting *ui.Signal[bool]
 	PlugSidecar *search.Sidecar
 
+	// plugin import (zip) dialog + scan report
+	ImportOpen    *ui.Signal[bool]
+	ImportTitle   *ui.Signal[string]
+	ImportError   *ui.Signal[string]
+	ImportLines   *ui.Store[[]string]
+	ImportLevel   *ui.Signal[string] // pass|warn|fail
+	ImportPending *plugin.ImportResult
+	ImportZipPath string
+
 	ImagesDir string
 	PluginDir string
 	ConfigDir string
@@ -210,6 +219,11 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		PlugError:   ui.NewSignal(""),
 		PlugFields:  ui.NewStore([]PluginField{}),
 		PlugTesting: ui.NewSignal(false),
+		ImportOpen:  ui.NewSignal(false),
+		ImportTitle: ui.NewSignal(""),
+		ImportError: ui.NewSignal(""),
+		ImportLines: ui.NewStore([]string{}),
+		ImportLevel: ui.NewSignal("pass"),
 		ImagesDir:   imagesDir,
 		PluginDir:   pluginDir,
 		ConfigDir:   cfgDir,
