@@ -227,8 +227,44 @@ func (p *Panel) View() {
 						pluginRow(locales.LocalFTS(), "local")
 						pluginRow("Meilisearch", "meilisearch")
 						pluginRow(locales.RedisCache(), "redis")
+						// Imported third-party plugins.
+						ui.Dynamic(func() {
+							for _, ip := range p.app.ListImportedPlugins() {
+								ip := ip
+								label := ip.Name
+								if label == "" {
+									label = ip.ID
+								}
+								label += " " + ip.Version
+								// Avoid duplicate rows for built-ins already listed.
+								if ip.ID == "meilisearch" || ip.ID == "redis" || ip.ID == "local" {
+									continue
+								}
+								pluginRow(label, ip.ID)
+								ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+									ui.Button(locales.UninstallPlugin()).Style(s.MinWidth(88)).OnClick(func() {
+										go func() {
+											if err := p.app.UninstallImportedPlugin(ip.ID); err != nil {
+												p.app.SetStatus(err.Error())
+											}
+										}()
+									})
+								})
+							}
+						})
 					})
 				})
+
+				// Plugin center: import zip + developer docs (local first phase).
+				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.MarginTop(8)).Children(func() {
+					ui.PrimaryButton(locales.ImportPlugin()).Style(s.MinWidth(140)).OnClick(func() {
+						p.app.BeginPluginImport()
+					})
+					ui.Button(locales.PluginDocs()).Style(s.MinWidth(120)).OnClick(func() {
+						p.app.OpenPluginDocs()
+					})
+				})
+				ui.Text(locales.ImportPluginHint()).Style(muted)
 
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
 					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { p.app.ApplySettings() })
@@ -251,6 +287,48 @@ func (p *Panel) View() {
 }
 
 func (p *Panel) RenderDialogs() {
+	// Plugin import security report + install confirm.
+	ui.Dialog(p.app.ImportOpen, func(panel ui.Element) {
+		ui.Column().Style(s.Width(480), s.MaxHeight(520), s.Padding(16), s.Gap(10)).Children(func() {
+			ui.Text(p.app.ImportTitle).Style(s.FontWeight(s.Bold))
+			ui.Dynamic(func() {
+				switch p.app.ImportLevel.Get() {
+				case "fail":
+					ui.Badge(locales.ScanFail()).Style(s.TextColor(s.Palette.Danger))
+				case "warn":
+					ui.Badge(locales.ScanWarn()).Style(s.TextColor(s.Palette.Warning))
+				default:
+					ui.Badge(locales.ScanPass()).Style(s.TextColor(s.Palette.Success))
+				}
+			})
+			ui.Text(p.app.ImportError).Style(s.TextColor(s.Palette.Danger))
+			ui.ScrollView().Style(s.Width(s.Fill), s.Height(280), s.MinHeight(120)).Children(func() {
+				ui.Dynamic(func() {
+					lines := p.app.ImportLines.Get()
+					if len(lines) == 0 {
+						ui.Text("—").Style(muted)
+						return
+					}
+					for _, line := range lines {
+						line := line
+						ui.Text(line).Style(s.FontSize(12))
+					}
+				})
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
+				ui.Button(locales.ImportCancel()).OnClick(func() { p.app.ClosePluginImport(true) })
+				ui.Dynamic(func() {
+					canInstall := p.app.ImportLevel.Get() != "fail" && p.app.ImportPending != nil
+					btn := ui.PrimaryButton(locales.InstallPlugin())
+					if !canInstall {
+						btn = btn.Disabled(true)
+					}
+					btn.OnClick(func() { p.app.ConfirmPluginImport() })
+				})
+			})
+		})
+	})
+
 	// Plugin settings dialog — fields declared by the plugin via RPC.
 	ui.Dialog(p.app.PlugOpen, func(panel ui.Element) {
 		ui.Column().Style(s.Width(420), s.Padding(16), s.Gap(10)).Children(func() {

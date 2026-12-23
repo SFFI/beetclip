@@ -178,5 +178,39 @@
   "quickPick": "Quick pick",
   "quickPickTitle": "Recent copies",
   "quickPickHint": "Click an item to fill the focused input",
-  "quickPickEmpty": "No history yet"
+  "quickPickEmpty": "No history yet",
+  "importPlugin": "Import plugin…",
+  "importPluginHint": "Choose a zip package; install after security scan",
+  "pluginDocs": "Developer docs",
+  "uninstallPlugin": "Uninstall",
+  "scanReportTitle": "Plugin security report",
+  "scanPass": "Pass",
+  "scanWarn": "Warning",
+  "scanFail": "Failed",
+  "installPlugin": "Install",
+  "pluginInstalled": "Installed plugin {name}",
+  "@pluginInstalled": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginUninstalled": "Uninstalled plugin {name}",
+  "@pluginUninstalled": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginNotImported": "Plugin {name} was not installed via import",
+  "@pluginNotImported": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginDocsOpened": "Opened plugin developer docs",
+  "pluginDocsMissing": "Plugin developer docs not found",
+  "defenderClean": "Windows Defender: no threats",
+  "defenderThreat": "Windows Defender: threat detected, install blocked",
+  "defenderUnavailable": "Windows Defender scan unavailable",
+  "importedPlugins": "Imported plugins",
+  "importCancel": "Cancel"
 }

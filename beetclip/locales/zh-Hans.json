@@ -178,5 +178,39 @@
   "quickPick": "快速选择",
   "quickPickTitle": "最近复制",
   "quickPickHint": "点击条目，自动填入当前输入框",
-  "quickPickEmpty": "暂无历史"
+  "quickPickEmpty": "暂无历史",
+  "importPlugin": "导入插件…",
+  "importPluginHint": "选择 zip 插件包，通过安检后安装到本机",
+  "pluginDocs": "开发文档",
+  "uninstallPlugin": "卸载",
+  "scanReportTitle": "插件安检报告",
+  "scanPass": "通过",
+  "scanWarn": "警告",
+  "scanFail": "未通过",
+  "installPlugin": "安装",
+  "pluginInstalled": "已安装插件 {name}",
+  "@pluginInstalled": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginUninstalled": "已卸载插件 {name}",
+  "@pluginUninstalled": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginNotImported": "插件 {name} 不是通过导入安装的",
+  "@pluginNotImported": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "pluginDocsOpened": "已打开插件开发文档",
+  "pluginDocsMissing": "未找到插件开发文档",
+  "defenderClean": "Windows Defender：未发现威胁",
+  "defenderThreat": "Windows Defender：发现威胁，已阻止安装",
+  "defenderUnavailable": "Windows Defender 扫描不可用",
+  "importedPlugins": "已导入插件",
+  "importCancel": "取消"
 }

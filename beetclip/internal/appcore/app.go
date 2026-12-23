@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/beetclip/beetclip/internal/capture"
@@ -96,6 +97,16 @@ type App struct {
 	PlugFields  *ui.Store[[]PluginField]
 	PlugTesting *ui.Signal[bool]
 	PlugSidecar *search.Sidecar
+
+	// plugin import (zip) dialog + scan report
+	ImportOpen     *ui.Signal[bool]
+	ImportTitle    *ui.Signal[string]
+	ImportError    *ui.Signal[string]
+	ImportLines    *ui.Store[[]string]
+	ImportLevel    *ui.Signal[string] // pass|warn|fail
+	ImportPending  *plugin.ImportResult
+	ImportZipPath  string
+	importInFlight atomic.Bool
 
 	ImagesDir string
 	PluginDir string
@@ -210,6 +221,11 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		PlugError:   ui.NewSignal(""),
 		PlugFields:  ui.NewStore([]PluginField{}),
 		PlugTesting: ui.NewSignal(false),
+		ImportOpen:  ui.NewSignal(false),
+		ImportTitle: ui.NewSignal(""),
+		ImportError: ui.NewSignal(""),
+		ImportLines: ui.NewStore([]string{}),
+		ImportLevel: ui.NewSignal("pass"),
 		ImagesDir:   imagesDir,
 		PluginDir:   pluginDir,
 		ConfigDir:   cfgDir,

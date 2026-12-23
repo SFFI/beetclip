@@ -1341,3 +1341,231 @@ func QuickPickEmpty() string {
 func (msgs Messages) QuickPickEmpty() string {
 	return Catalog.Format(msgs.locale, "quickPickEmpty", nil)
 }
+
+// ImportPlugin says "导入插件…"
+// in the language the app shows.
+func ImportPlugin() string {
+	return i18n.Say(func(l string) string { return In(l).ImportPlugin() })
+}
+
+// ImportPlugin says "导入插件…"
+// in the language of msgs.
+func (msgs Messages) ImportPlugin() string {
+	return Catalog.Format(msgs.locale, "importPlugin", nil)
+}
+
+// ImportPluginHint says "选择 zip 插件包，通过安检后安装到本机"
+// in the language the app shows.
+func ImportPluginHint() string {
+	return i18n.Say(func(l string) string { return In(l).ImportPluginHint() })
+}
+
+// ImportPluginHint says "选择 zip 插件包，通过安检后安装到本机"
+// in the language of msgs.
+func (msgs Messages) ImportPluginHint() string {
+	return Catalog.Format(msgs.locale, "importPluginHint", nil)
+}
+
+// PluginDocs says "开发文档"
+// in the language the app shows.
+func PluginDocs() string {
+	return i18n.Say(func(l string) string { return In(l).PluginDocs() })
+}
+
+// PluginDocs says "开发文档"
+// in the language of msgs.
+func (msgs Messages) PluginDocs() string {
+	return Catalog.Format(msgs.locale, "pluginDocs", nil)
+}
+
+// UninstallPlugin says "卸载"
+// in the language the app shows.
+func UninstallPlugin() string {
+	return i18n.Say(func(l string) string { return In(l).UninstallPlugin() })
+}
+
+// UninstallPlugin says "卸载"
+// in the language of msgs.
+func (msgs Messages) UninstallPlugin() string {
+	return Catalog.Format(msgs.locale, "uninstallPlugin", nil)
+}
+
+// ScanReportTitle says "插件安检报告"
+// in the language the app shows.
+func ScanReportTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ScanReportTitle() })
+}
+
+// ScanReportTitle says "插件安检报告"
+// in the language of msgs.
+func (msgs Messages) ScanReportTitle() string {
+	return Catalog.Format(msgs.locale, "scanReportTitle", nil)
+}
+
+// ScanPass says "通过"
+// in the language the app shows.
+func ScanPass() string {
+	return i18n.Say(func(l string) string { return In(l).ScanPass() })
+}
+
+// ScanPass says "通过"
+// in the language of msgs.
+func (msgs Messages) ScanPass() string {
+	return Catalog.Format(msgs.locale, "scanPass", nil)
+}
+
+// ScanWarn says "警告"
+// in the language the app shows.
+func ScanWarn() string {
+	return i18n.Say(func(l string) string { return In(l).ScanWarn() })
+}
+
+// ScanWarn says "警告"
+// in the language of msgs.
+func (msgs Messages) ScanWarn() string {
+	return Catalog.Format(msgs.locale, "scanWarn", nil)
+}
+
+// ScanFail says "未通过"
+// in the language the app shows.
+func ScanFail() string {
+	return i18n.Say(func(l string) string { return In(l).ScanFail() })
+}
+
+// ScanFail says "未通过"
+// in the language of msgs.
+func (msgs Messages) ScanFail() string {
+	return Catalog.Format(msgs.locale, "scanFail", nil)
+}
+
+// InstallPlugin says "安装"
+// in the language the app shows.
+func InstallPlugin() string {
+	return i18n.Say(func(l string) string { return In(l).InstallPlugin() })
+}
+
+// InstallPlugin says "安装"
+// in the language of msgs.
+func (msgs Messages) InstallPlugin() string {
+	return Catalog.Format(msgs.locale, "installPlugin", nil)
+}
+
+// PluginInstalled says "已安装插件 {name}"
+// in the language the app shows.
+func PluginInstalled(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PluginInstalled(name) })
+}
+
+// PluginInstalled says "已安装插件 {name}"
+// in the language of msgs.
+func (msgs Messages) PluginInstalled(name string) string {
+	return Catalog.Format(msgs.locale, "pluginInstalled", map[string]any{"name": name})
+}
+
+// PluginUninstalled says "已卸载插件 {name}"
+// in the language the app shows.
+func PluginUninstalled(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PluginUninstalled(name) })
+}
+
+// PluginUninstalled says "已卸载插件 {name}"
+// in the language of msgs.
+func (msgs Messages) PluginUninstalled(name string) string {
+	return Catalog.Format(msgs.locale, "pluginUninstalled", map[string]any{"name": name})
+}
+
+// PluginNotImported says "插件 {name} 不是通过导入安装的"
+// in the language the app shows.
+func PluginNotImported(name string) string {
+	return i18n.Say(func(l string) string { return In(l).PluginNotImported(name) })
+}
+
+// PluginNotImported says "插件 {name} 不是通过导入安装的"
+// in the language of msgs.
+func (msgs Messages) PluginNotImported(name string) string {
+	return Catalog.Format(msgs.locale, "pluginNotImported", map[string]any{"name": name})
+}
+
+// PluginDocsOpened says "已打开插件开发文档"
+// in the language the app shows.
+func PluginDocsOpened() string {
+	return i18n.Say(func(l string) string { return In(l).PluginDocsOpened() })
+}
+
+// PluginDocsOpened says "已打开插件开发文档"
+// in the language of msgs.
+func (msgs Messages) PluginDocsOpened() string {
+	return Catalog.Format(msgs.locale, "pluginDocsOpened", nil)
+}
+
+// PluginDocsMissing says "未找到插件开发文档"
+// in the language the app shows.
+func PluginDocsMissing() string {
+	return i18n.Say(func(l string) string { return In(l).PluginDocsMissing() })
+}
+
+// PluginDocsMissing says "未找到插件开发文档"
+// in the language of msgs.
+func (msgs Messages) PluginDocsMissing() string {
+	return Catalog.Format(msgs.locale, "pluginDocsMissing", nil)
+}
+
+// DefenderClean says "Windows Defender：未发现威胁"
+// in the language the app shows.
+func DefenderClean() string {
+	return i18n.Say(func(l string) string { return In(l).DefenderClean() })
+}
+
+// DefenderClean says "Windows Defender：未发现威胁"
+// in the language of msgs.
+func (msgs Messages) DefenderClean() string {
+	return Catalog.Format(msgs.locale, "defenderClean", nil)
+}
+
+// DefenderThreat says "Windows Defender：发现威胁，已阻止安装"
+// in the language the app shows.
+func DefenderThreat() string {
+	return i18n.Say(func(l string) string { return In(l).DefenderThreat() })
+}
+
+// DefenderThreat says "Windows Defender：发现威胁，已阻止安装"
+// in the language of msgs.
+func (msgs Messages) DefenderThreat() string {
+	return Catalog.Format(msgs.locale, "defenderThreat", nil)
+}
+
+// DefenderUnavailable says "Windows Defender 扫描不可用"
+// in the language the app shows.
+func DefenderUnavailable() string {
+	return i18n.Say(func(l string) string { return In(l).DefenderUnavailable() })
+}
+
+// DefenderUnavailable says "Windows Defender 扫描不可用"
+// in the language of msgs.
+func (msgs Messages) DefenderUnavailable() string {
+	return Catalog.Format(msgs.locale, "defenderUnavailable", nil)
+}
+
+// ImportedPlugins says "已导入插件"
+// in the language the app shows.
+func ImportedPlugins() string {
+	return i18n.Say(func(l string) string { return In(l).ImportedPlugins() })
+}
+
+// ImportedPlugins says "已导入插件"
+// in the language of msgs.
+func (msgs Messages) ImportedPlugins() string {
+	return Catalog.Format(msgs.locale, "importedPlugins", nil)
+}
+
+// ImportCancel says "取消"
+// in the language the app shows.
+func ImportCancel() string {
+	return i18n.Say(func(l string) string { return In(l).ImportCancel() })
+}
+
+// ImportCancel says "取消"
+// in the language of msgs.
+func (msgs Messages) ImportCancel() string {
+	return Catalog.Format(msgs.locale, "importCancel", nil)
+}
