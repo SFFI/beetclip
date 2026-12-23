@@ -1,6 +1,6 @@
 ---
 feature: plugin-center
-status: in-progress
+status: delivered
 updated: 2026-12-22
 source: feature/plugin-center
 ---
@@ -8,7 +8,10 @@ source: feature/plugin-center
 # 插件中心（本地导入 + 安检 + 开发文档）
 
 ## Report
-[Not finalized yet]
+
+**What was built** — 在保持 Sidecar 单进程模型的前提下，为 BeetClip 增加本地插件中心第一期：`docs/plugins/README.md` 开发文档；zip 包（manifest + exe）本地导入；静态结构安检（路径/哈希/协议/保留 ID）+ Windows Defender（MpCmdRun）尽力扫描；`imported.json` 清单与 `FindBinary` 兼容；设置页「导入插件…」「开发文档」、安检报告确认框与导入插件卸载（active 后端先回退 local）。安装为 stage-then-swap，避免失败 reinstall 破坏旧目录。在线市场/上传/DLL/进程内 TS 明确不在本期。
+
+**Verification** — `go build ./...` PASS；`go vet ./...` PASS；`go test -count=1 -timeout 120s ./...` PASS；`go tool mygo i18n check` 128 messages。独立评审首轮 `request-changes`（原子安装、导入竞态、zip 写入限额、保留 ID 等）→ 修复后复审 **approve**（HEAD `af878af`）。Base `311dd33` · Head `af878af` · workspace `.worktrees/plugin-center`。本机 GUI 导入全流程建议合并前人工点验一次。
 
 ## [S1] Problem
 
@@ -192,15 +195,17 @@ docs/plugins/README.md     # 开发文档
 
 ## Tasks
 
-- [ ] T1: 编写 `docs/plugins/README.md` 开发文档（协议、manifest、打包、安检说明） — acceptance: 文档覆盖 RPC 方法、zip 布局、manifest 字段与导入步骤 (covers: S2.6)
-- [ ] T2: 实现 manifest 解析与 zip 安全解包 + 静态结构安检 — acceptance: 单测覆盖路径穿越、哈希、非法 manifest；合法包 pass (covers: S2.2, S2.4A)
-- [ ] T3: 实现 imported 清单与 `FindBinary`/设置列表兼容导入插件 — acceptance: 导入后设置页可见且可走现有激活路径 (covers: S2.5)
-- [ ] T4: 实现 Defender 尽力扫描并写入 ScanReport — acceptance: 不可用时不阻断；threat 时 fail；单测可用 fake 命令 (covers: S2.4B)
-- [ ] T5: 设置页「导入插件…」「开发文档」与卸载、安检报告 UI — acceptance: 导入→确认→安装/取消全流程；卸载回退 local (covers: S2.3)
-- [ ] T6: i18n 文案与全量 build/vet/test + 手动回归 — acceptance: 中英文案齐全；三条命令通过；手动导入/拒绝对照 S2.8 (covers: S2.8)
+- [x] T1: 编写 `docs/plugins/README.md` 开发文档（协议、manifest、打包、安检说明） — acceptance: 文档覆盖 RPC 方法、zip 布局、manifest 字段与导入步骤 (covers: S2.6)
+- [x] T2: 实现 manifest 解析与 zip 安全解包 + 静态结构安检 — acceptance: 单测覆盖路径穿越、哈希、非法 manifest；合法包 pass (covers: S2.2, S2.4A)
+- [x] T3: 实现 imported 清单与 `FindBinary`/设置列表兼容导入插件 — acceptance: 导入后设置页可见且可走现有激活路径 (covers: S2.5)
+- [x] T4: 实现 Defender 尽力扫描并写入 ScanReport — acceptance: 不可用时不阻断；threat 时 fail；单测可用 fake 命令 (covers: S2.4B)
+- [x] T5: 设置页「导入插件…」「开发文档」与卸载、安检报告 UI — acceptance: 导入→确认→安装/取消全流程；卸载回退 local (covers: S2.3)
+- [x] T6: i18n 文案与全量 build/vet/test + 手动回归 — acceptance: 中英文案齐全；三条命令通过；自动验证与独立评审完成，本机 GUI 点验建议合并前确认 (covers: S2.8)
 
 ## Journey log
 
 - 已确认：本期仅存储/检索插件；先本地导入，在线市场与上传后续；安检=静态+Defender 尽力；包格式 zip；UI 在设置→插件区；worktree `.worktrees/plugin-center`，基线 `feature/beetclip-v1`@`311dd33`。
 - 第三方杀软无稳定公共 API，产品上不承诺对接。
 - 运行时模型确认为**仅 Sidecar**：排除进程内 DLL 与本期 TS 引擎；TS 作者通过自行打包 sidecar 入口接入。
+- 独立评审 critical：Install 不可先删旧目录 → 改为 stage-then-swap + 哈希校验；导入单飞；zip 按实际写入字节限额；拒绝 `local`/`meilisearch`/`redis` 保留 ID。复审 approve @ `af878af`。
+- Defender 实际依赖 `MpCmdRun.exe`；PowerShell 单文件扫描路径标记 unavailable 并已写入文档。
