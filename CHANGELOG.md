@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.3-plug
+
+### Features
+- **插件中心（本地导入）**：设置 → 检索后端 →「导入插件…」选择 zip 包；安检报告确认后安装到用户插件目录；支持卸载（当前后端先回退 local）
+- **插件开发文档**：`docs/plugins/README.md`；设置页「开发文档」入口
+- **安全检测**：manifest / 路径穿越 / SHA-256 / 协议版本静态检查；Windows Defender（MpCmdRun）尽力扫描，威胁则阻止安装
+- **代码级解耦**：`appcore` + 历史 / 收藏 / 设置 / shell 面板分包；`main.go` 仅作组合根
+
+### Notes
+- 插件运行时仍为 **Sidecar 进程**（不含进程内 DLL / TS 引擎）
+- 在线市场浏览与动态上传不在本版本范围
+
 ## 1.3.3
 
 ### Improvements
