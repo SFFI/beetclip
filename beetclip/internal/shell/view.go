@@ -58,38 +58,38 @@ func (p *Panel) View() {
 
 }
 
-// themeSwatches renders two color dots for default / New Year themes.
-// No permanent label — Tooltip shows the name on hover.
+// themeSwatches renders color dots for all themes. Tooltip shows the name.
 func (p *Panel) themeSwatches() {
-	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Gap(6), s.Align(s.End)).Children(func() {
 		ui.Dynamic(func() {
 			cur := p.app.ThemeName.Get()
-			swatch := func(id string, col s.Color) {
-				active := cur == id
-				label := locales.ThemeDefault()
-				if id == appcore.ThemeCNY {
-					label = locales.ThemeCNY()
-				}
-				tip := locales.Theme() + ": " + label
-				btn := ui.Button("").
-					Tooltip(tip).
-					Style(
-						s.Width(16), s.Height(16),
-						s.Radius(8),
-						s.Padding(0),
-						s.Background(col),
-						s.BorderWidth(2),
-					)
-				if active {
-					btn = btn.Style(s.BorderColor(s.Palette.Accent))
-				} else {
-					btn = btn.Style(s.BorderColor(s.Palette.Border), s.Opacity(0.7))
-				}
-				btn.OnClick(func() { p.app.SetThemeID(id) })
+			// Two rows of three dots so the header stays compact.
+			ids := appcore.AllThemeIDs()
+			for row := 0; row < 2; row++ {
+				row := row
+				ui.Column().Style(s.Direction(s.Horizontal), s.Gap(6), s.Align(s.Center)).Children(func() {
+					for i := row * 3; i < (row+1)*3 && i < len(ids); i++ {
+						id := ids[i]
+						active := cur == id
+						tip := locales.Theme() + ": " + appcore.ThemeLabelFor(id)
+						btn := ui.Button("").
+							Tooltip(tip).
+							Style(
+								s.Width(14), s.Height(14),
+								s.Radius(7),
+								s.Padding(0),
+								s.Background(s.Hex(appcore.SwatchColor(id))),
+								s.BorderWidth(2),
+							)
+						if active {
+							btn = btn.Style(s.BorderColor(s.Palette.Accent))
+						} else {
+							btn = btn.Style(s.BorderColor(s.Palette.Border), s.Opacity(0.75))
+						}
+						btn.OnClick(func() { p.app.SetThemeID(id) })
+					}
+				})
 			}
-			// Default = neutral (system follow); CNY = ramp mid red.
-			swatch(appcore.ThemeDefault, s.Hex("#9ca3af"))
-			swatch(appcore.ThemeCNY, s.Hex("#d94848"))
 		})
 	})
 }

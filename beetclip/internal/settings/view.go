@@ -92,6 +92,15 @@ func (p *Panel) View() {
 					})
 				})
 
+				// Theme selection lives in the header swatches; settings shows current name.
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.Theme()).Style(muted)
+					ui.Dynamic(func() {
+						ui.Text(appcore.ThemeLabelFor(p.app.ThemeName.Get())).Style(s.FontWeight(s.Bold))
+					})
+					ui.Text(locales.ThemeHint()).Style(muted)
+				})
+
 				// Global hotkey recorder.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.GlobalHotkey()).Style(muted)

@@ -598,7 +598,8 @@ func (a *App) DoSavePluginSettings(sc *search.Sidecar, name string) {
 	values := map[string]string{}
 	for _, f := range a.PlugFields.Peek() {
 		if f.Value != nil {
-			values[f.Key] = f.Value.Get()
+			// Peek: this runs on a goroutine; Get would race the reactive graph.
+			values[f.Key] = f.Value.Peek()
 		}
 	}
 	ctx := context.Background()

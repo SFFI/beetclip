@@ -63,7 +63,13 @@ func Row(it store.Item, showNote bool, actions Actions) ui.Element {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(6), s.Padding(4, 0)).
 			OnClick(func() { actions.Activate(it) }).
 			Children(func() {
-				if it.Kind == store.KindImage {
+				if it.Kind == store.KindImage && it.ThumbPath != "" {
+					if bm := Thumbnail(it.ThumbPath); bm != nil {
+						ui.Image(bm).Style(s.Width(96), s.Height(96), s.Radius(4))
+					} else {
+						ui.Text(locales.ImagePlaceholder()).Style(muted)
+					}
+				} else if it.Kind == store.KindImage {
 					ui.Text(locales.ImagePlaceholder()).Style(muted)
 				} else {
 					ui.Text(it.Preview(200)).Style(s.Width(s.Fill))

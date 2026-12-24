@@ -4,12 +4,18 @@ import "testing"
 
 func TestNormalizeTheme(t *testing.T) {
 	cases := map[string]string{
-		"":        ThemeDefault,
-		"default": ThemeDefault,
-		"CNY":     ThemeCNY,
-		"newyear": ThemeCNY,
-		"spring":  ThemeCNY,
-		"unknown": ThemeDefault,
+		"":          ThemeDefault,
+		"default":   ThemeDefault,
+		"CNY":       ThemeCNY,
+		"newyear":   ThemeCNY,
+		"spring":    ThemeSpring,
+		"初春":        ThemeSpring,
+		"porcelain": ThemePorcelain,
+		"青花瓷":       ThemePorcelain,
+		"lotus":     ThemeLotus,
+		"藕荷":        ThemeLotus,
+		"gold":      ThemeGold,
+		"unknown":   ThemeDefault,
 	}
 	for in, want := range cases {
 		if got := NormalizeTheme(in); got != want {
@@ -18,28 +24,30 @@ func TestNormalizeTheme(t *testing.T) {
 	}
 }
 
-func TestCNYThemesPair(t *testing.T) {
-	light := CNYThemeLight()
-	dark := CNYThemeDark()
-	if light == nil || dark == nil {
-		t.Fatal("cny light and dark themes required")
+func TestThemeRegistry(t *testing.T) {
+	if len(AllThemeIDs()) != 6 {
+		t.Fatalf("want 6 themes, got %d", len(AllThemeIDs()))
 	}
-	if light.Dark {
-		t.Fatal("light theme must not be Dark")
+	seen := map[string]bool{}
+	for _, id := range AllThemeIDs() {
+		if seen[NormalizeTheme(id)] {
+			t.Fatalf("duplicate theme %q", id)
+		}
+		seen[NormalizeTheme(id)] = true
+		if SwatchColor(id) == "" {
+			t.Fatalf("empty swatch for %q", id)
+		}
+		if ThemeLabelFor(id) == "" {
+			t.Fatalf("empty label for %q", id)
+		}
 	}
-	if !dark.Dark {
-		t.Fatal("dark theme must be Dark")
+}
+
+func TestSwatchColorsDiffer(t *testing.T) {
+	if SwatchColor(ThemeCNY) == SwatchColor(ThemeSpring) {
+		t.Fatal("cny and spring should differ")
 	}
-	// Accent should be the red ramp mid tone on both.
-	if light.Accent != dark.Accent {
-		// allow different hover but base accent should match brand red
-		t.Logf("light accent=%v dark accent=%v", light.Accent, dark.Accent)
-	}
-	if light.Accent.R == 0 && light.Accent.G == 0 && light.Accent.B == 0 {
-		t.Fatal("light accent unset")
-	}
-	// Cached pointers for stable SetThemes
-	if CNYThemeLight() != light || CNYThemeDark() != dark {
-		t.Fatal("cny themes should be cached")
+	if SwatchColor(ThemeDefault) == "" {
+		t.Fatal("default color empty")
 	}
 }

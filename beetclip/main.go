@@ -316,9 +316,9 @@ func main() {
 		a.OpenMain = showMain
 
 		mainWin.Show()
-		// Apply theme + start quote ticker on the UI thread.
+		// Apply persisted theme + start quote ticker on the UI thread.
 		mainWin.Update(func() {
-			// appcore.ApplyThemeLocked(a.ThemeName.Get())
+			appcore.ApplyThemeLocked(a.ThemeName.Get())
 			a.StartMottoTicker()
 		})
 

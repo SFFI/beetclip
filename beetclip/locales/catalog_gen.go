@@ -1078,6 +1078,66 @@ func (msgs Messages) ThemeCNY() string {
 	return Catalog.Format(msgs.locale, "themeCNY", nil)
 }
 
+// ThemeSpring says "初春"
+// in the language the app shows.
+func ThemeSpring() string {
+	return Catalog.Say("themeSpring", nil)
+}
+
+// ThemeSpring says "初春"
+// in the language of msgs.
+func (msgs Messages) ThemeSpring() string {
+	return Catalog.Format(msgs.locale, "themeSpring", nil)
+}
+
+// ThemePorcelain says "青花瓷"
+// in the language the app shows.
+func ThemePorcelain() string {
+	return Catalog.Say("themePorcelain", nil)
+}
+
+// ThemePorcelain says "青花瓷"
+// in the language of msgs.
+func (msgs Messages) ThemePorcelain() string {
+	return Catalog.Format(msgs.locale, "themePorcelain", nil)
+}
+
+// ThemeLotus says "藕荷"
+// in the language the app shows.
+func ThemeLotus() string {
+	return Catalog.Say("themeLotus", nil)
+}
+
+// ThemeLotus says "藕荷"
+// in the language of msgs.
+func (msgs Messages) ThemeLotus() string {
+	return Catalog.Format(msgs.locale, "themeLotus", nil)
+}
+
+// ThemeGold says "金黄"
+// in the language the app shows.
+func ThemeGold() string {
+	return Catalog.Say("themeGold", nil)
+}
+
+// ThemeGold says "金黄"
+// in the language of msgs.
+func (msgs Messages) ThemeGold() string {
+	return Catalog.Format(msgs.locale, "themeGold", nil)
+}
+
+// ThemeHint says "在顶栏右侧色点切换主题（悬停显示名称）"
+// in the language the app shows.
+func ThemeHint() string {
+	return Catalog.Say("themeHint", nil)
+}
+
+// ThemeHint says "在顶栏右侧色点切换主题（悬停显示名称）"
+// in the language of msgs.
+func (msgs Messages) ThemeHint() string {
+	return Catalog.Format(msgs.locale, "themeHint", nil)
+}
+
 // CloseAsk says "询问"
 // in the language the app shows.
 func CloseAsk() string {
