@@ -171,6 +171,7 @@ func main() {
 	settingsPanel := settings.NewPanel(a)
 	shellPanel := shell.NewPanel(a, historyPanel, favoritesPanel, settingsPanel, plugs.NewPanel(a))
 	a.Quick = historyPanel.Quick()
+	a.StartMottoTicker()
 	var stopKeyWatch func()
 
 	// try restore backend

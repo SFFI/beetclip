@@ -1617,3 +1617,27 @@ func ImportCancel() string {
 func (msgs Messages) ImportCancel() string {
 	return Catalog.Format(msgs.locale, "importCancel", nil)
 }
+
+// PoemInterval says "名言刷新（分钟）"
+// in the language the app shows.
+func PoemInterval() string {
+	return i18n.Say(func(l string) string { return In(l).PoemInterval() })
+}
+
+// PoemInterval says "名言刷新（分钟）"
+// in the language of msgs.
+func (msgs Messages) PoemInterval() string {
+	return Catalog.Format(msgs.locale, "poemInterval", nil)
+}
+
+// PoemIntervalHint says "顶栏名言每隔 N 分钟自动更换"
+// in the language the app shows.
+func PoemIntervalHint() string {
+	return i18n.Say(func(l string) string { return In(l).PoemIntervalHint() })
+}
+
+// PoemIntervalHint says "顶栏名言每隔 N 分钟自动更换"
+// in the language of msgs.
+func (msgs Messages) PoemIntervalHint() string {
+	return Catalog.Format(msgs.locale, "poemIntervalHint", nil)
+}

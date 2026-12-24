@@ -35,7 +35,10 @@ func (p *Panel) View() {
 	// ScrollViews are clipped to the window and can scroll to the last row.
 	ui.Column().Style(pageStyle).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
-			ui.Text("BeetClip").Style(titleSt)
+			// Header quote from locales/data/poems.json (rotates on a timer).
+			ui.Text(p.app.Motto).
+				Tooltip("BeetClip").
+				Style(titleSt, s.MaxWidth(s.Fill), s.SingleLine(true), s.Grow(1))
 			// Theme quick-switch: color swatches only; text lives in tooltips.
 			p.themeSwatches()
 		})

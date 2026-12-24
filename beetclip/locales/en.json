@@ -216,5 +216,7 @@
   "defenderThreat": "Windows Defender: threat detected, install blocked",
   "defenderUnavailable": "Windows Defender scan unavailable",
   "importedPlugins": "Imported plugins",
-  "importCancel": "Cancel"
+  "importCancel": "Cancel",
+  "poemInterval": "Quote refresh (minutes)",
+  "poemIntervalHint": "Header quote rotates every N minutes"
 }

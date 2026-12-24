@@ -82,6 +82,10 @@ type App struct {
 	HKRecording *ui.Signal[bool]   // hotkey field recording
 	HKDisplay   *ui.Signal[string] // hotkey field text
 	ThemeName   *ui.Signal[string] // default | cny
+	Motto       *ui.Signal[string] // header quote
+	PoemIntervalMin *ui.Signal[int]
+	PoemIntervalText *ui.Signal[string]
+	mottoRunning    atomic.Bool
 
 	// favorite editor
 	FavOpen   *ui.Signal[bool]
@@ -185,6 +189,7 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 	if v, err := st.GetSetting(ctx, SettingTheme); err == nil && v != "" {
 		themeID = NormalizeTheme(v)
 	}
+	poemMin := loadPoemInterval(st)
 
 	var ks ui.KeyShortcut
 	if parsed, err := ui.ParseKeyShortcut(hk); err == nil {
@@ -235,6 +240,9 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		ImportLevel: ui.NewSignal("pass"),
 		LangRev:     ui.NewSignal(0),
 		ThemeName:   ui.NewSignal(themeID),
+		Motto:       ui.NewSignal("BeetClip"),
+		PoemIntervalMin: ui.NewSignal(poemMin),
+		PoemIntervalText: ui.NewSignal(strconv.Itoa(poemMin)),
 		ImagesDir:   imagesDir,
 		PluginDir:   pluginDir,
 		ConfigDir:   cfgDir,
@@ -411,6 +419,7 @@ func (a *App) ApplySettings() {
 	_ = a.St.SetSetting(ctx, SettingCloseAction, ca)
 	// UI selections restored on next launch.
 	_ = a.St.SetSetting(ctx, settingTab, strconv.Itoa(a.Tab.Get()))
+	a.SetPoemIntervalMin(a.PoemIntervalMinutes())
 	if a.PluginsOpen.Get() {
 		_ = a.St.SetSetting(ctx, settingPluginsOpen, "1")
 	} else {

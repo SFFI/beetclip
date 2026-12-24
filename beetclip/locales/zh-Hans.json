@@ -216,5 +216,7 @@
   "defenderThreat": "Windows Defender：发现威胁，已阻止安装",
   "defenderUnavailable": "Windows Defender 扫描不可用",
   "importedPlugins": "已导入插件",
-  "importCancel": "取消"
+  "importCancel": "取消",
+  "poemInterval": "名言刷新（分钟）",
+  "poemIntervalHint": "顶栏名言每隔 N 分钟自动更换"
 }

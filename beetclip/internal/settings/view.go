@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"log"
+	"strconv"
 	"strings"
 
 	"github.com/beetclip/beetclip/internal/appcore"
@@ -141,6 +142,22 @@ func (p *Panel) View() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.HistoryLimit()).Style(muted)
 					ui.TextInput(p.app.LimitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
+				})
+
+				// Header quote refresh interval (minutes)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					ui.Text(locales.PoemInterval()).Style(muted)
+					ui.TextInput(p.app.PoemIntervalText).
+						Style(s.Width(160), s.MaxWidth(s.Fill)).
+						OnChange(func() {
+							n, err := strconv.Atoi(strings.TrimSpace(p.app.PoemIntervalText.Get()))
+							if err != nil || n < 1 {
+								return
+							}
+							p.app.SetPoemIntervalMin(n)
+							p.app.SetStatus(locales.SettingsSaved())
+						})
+					ui.Text(locales.PoemIntervalHint()).Style(muted)
 				})
 
 				// Close-button behavior: ask | tray | quit
