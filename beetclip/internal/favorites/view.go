@@ -29,12 +29,19 @@ func (p *Panel) actions() card.Actions {
 			}
 		},
 		Delete: p.app.DeleteItem,
+		Edit:   p.app.OpenFavorite,
 	}
 }
 
 func (p *Panel) View() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
-		ui.Text(locales.FavoritesHint()).Style(muted)
+		// Own search box: history Query must not filter favorites.
+		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+			ui.TextInput(p.app.FavQuery).Placeholder(locales.SearchFavorites()).Style(s.Width(s.Fill)).OnChange(func() {
+				p.app.RefreshFavorites()
+			})
+			ui.Text(locales.FavoritesHint()).Style(muted)
+		})
 		ui.ScrollView().TrackScroll(p.app.FavScroll).OnScroll(func(ev ui.ScrollEvent) bool {
 			st := p.app.FavScroll
 			if st == nil {

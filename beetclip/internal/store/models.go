@@ -44,8 +44,8 @@ func (it Item) Preview(max int) string {
 
 // Favorite is the收藏 record bound to an item. Note is required.
 type Favorite struct {
-	ItemID     string
-	Note       string
-	Tags       []string
+	ItemID      string
+	Note        string
+	Tags        []string
 	FavoritedAt time.Time
 }

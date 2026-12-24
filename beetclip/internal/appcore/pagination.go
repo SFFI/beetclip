@@ -148,6 +148,9 @@ func (a *App) slideWindow(delta int, favorites bool) {
 	}
 	ctx := context.Background()
 	q := a.Query.Get()
+	if favorites {
+		q = a.FavQuery.Get()
+	}
 
 	if delta > 0 {
 		end := curStart + len(curItems)
@@ -238,8 +241,12 @@ func (a *App) LoadPrevFavorites() { a.slideWindow(-pageSize, true) }
 
 func (a *App) ResetListWindow() {
 	listOffset.Store(0)
-	favOffset.Store(0)
-	a.ListRows, a.FavRows = nil, nil
+	a.ListRows = nil
 	a.ListMetrics.reset()
+}
+
+func (a *App) ResetFavWindow() {
+	favOffset.Store(0)
+	a.FavRows = nil
 	a.FavMetrics.reset()
 }

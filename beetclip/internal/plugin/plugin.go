@@ -3,7 +3,6 @@ package plugin
 import (
 	"os"
 	"path/filepath"
-	"strings"
 )
 
 // FindBinary locates a sidecar executable under dir.
@@ -63,15 +62,6 @@ func ListImported(pluginsRoot string) []InstalledPlugin {
 	return inv.Plugins
 }
 
-// ImportedIDs returns set of imported plugin ids under pluginsRoot.
-func ImportedIDs(pluginsRoot string) map[string]bool {
-	out := map[string]bool{}
-	for _, p := range ListImported(pluginsRoot) {
-		out[p.ID] = true
-	}
-	return out
-}
-
 func fileExists(p string) bool {
 	st, err := os.Stat(p)
 	return err == nil && !st.IsDir()
@@ -116,22 +106,4 @@ func PluginsRootFromSearchDir(searchDir string) string {
 		return searchDir
 	}
 	return filepath.Dir(searchDir)
-}
-
-// LooksLikeImported reports whether name is managed by imported.json under root.
-func LooksLikeImported(root, name string) bool {
-	if name == "" {
-		return false
-	}
-	inv, err := LoadInventory(root)
-	if err != nil || inv == nil {
-		return false
-	}
-	_, ok := inv.Get(name)
-	return ok
-}
-
-// NormalizeID trims and lowercases a candidate id for comparisons.
-func NormalizeID(s string) string {
-	return strings.ToLower(strings.TrimSpace(s))
 }

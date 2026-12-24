@@ -13,17 +13,23 @@ import (
 const (
 	SettingTheme = "ui_theme"
 
-	ThemeDefault   = "default"   // follow system light/dark with built-in themes
+	ThemeStar      = "star"      // 满天星紫 — app default
+	ThemeDefault   = "default"   // follow system light/dark
 	ThemeCNY       = "cny"       // New Year red
 	ThemeSpring    = "spring"    // 初春 green
 	ThemePorcelain = "porcelain" // 青花瓷 blue
 	ThemeLotus     = "lotus"     // 藕荷 purple
 	ThemeGold      = "gold"      // 金黄 gold
+	ThemeRose      = "rose"      // 粉红
+	ThemeJade      = "jade"      // 翠绿
+	ThemeIndigo    = "indigo"    // 靛蓝
 )
 
 // SwatchColor is the header dot color for each theme id.
 func SwatchColor(id string) string {
 	switch NormalizeTheme(id) {
+	case ThemeStar:
+		return "#7c8cf0"
 	case ThemeCNY:
 		return "#d94848"
 	case ThemeSpring:
@@ -34,14 +40,22 @@ func SwatchColor(id string) string {
 		return "#9c27b0"
 	case ThemeGold:
 		return "#f9a825"
+	case ThemeRose:
+		return "#ec4899"
+	case ThemeJade:
+		return "#22c55e"
+	case ThemeIndigo:
+		return "#4c6ef5"
 	default:
 		return "#9ca3af"
 	}
 }
 
-// ThemeLabelFor returns the display name key for a theme id (locales).
+// ThemeLabelFor returns the display name for a theme id.
 func ThemeLabelFor(id string) string {
 	switch NormalizeTheme(id) {
+	case ThemeStar:
+		return locales.ThemeStar()
 	case ThemeCNY:
 		return locales.ThemeCNY()
 	case ThemeSpring:
@@ -52,26 +66,41 @@ func ThemeLabelFor(id string) string {
 		return locales.ThemeLotus()
 	case ThemeGold:
 		return locales.ThemeGold()
+	case ThemeRose:
+		return locales.ThemeRose()
+	case ThemeJade:
+		return locales.ThemeJade()
+	case ThemeIndigo:
+		return locales.ThemeIndigo()
 	default:
 		return locales.ThemeDefault()
 	}
 }
 
-// AllThemeIDs lists selectable themes in header/settings order.
+// AllThemeIDs lists selectable themes; star is first (default).
 func AllThemeIDs() []string {
 	return []string{
+		ThemeStar,
 		ThemeDefault,
 		ThemeCNY,
 		ThemeSpring,
 		ThemePorcelain,
 		ThemeLotus,
 		ThemeGold,
+		ThemeRose,
+		ThemeJade,
+		ThemeIndigo,
 	}
 }
 
-// NormalizeTheme maps unknown ids to default.
+// NormalizeTheme maps ids/aliases; empty and unknown → 满天星紫 (star).
+// Explicit "default" still means follow-system.
 func NormalizeTheme(id string) string {
 	switch strings.TrimSpace(strings.ToLower(id)) {
+	case "", ThemeStar, "manti", "baby-breath", "满天星紫", "满天星":
+		return ThemeStar
+	case ThemeDefault, "system":
+		return ThemeDefault
 	case ThemeCNY, "newyear", "new-year", "spring-festival":
 		return ThemeCNY
 	case ThemeSpring, "chun", "early-spring", "初春":
@@ -82,8 +111,14 @@ func NormalizeTheme(id string) string {
 		return ThemeLotus
 	case ThemeGold, "jin", "yellow", "gold-yellow", "金":
 		return ThemeGold
+	case ThemeRose, "pink", "fense", "粉红":
+		return ThemeRose
+	case ThemeJade, "green", "cuilv", "翠绿":
+		return ThemeJade
+	case ThemeIndigo, "dianlan", "靛蓝":
+		return ThemeIndigo
 	default:
-		return ThemeDefault
+		return ThemeStar
 	}
 }
 
@@ -360,13 +395,263 @@ func CNYThemeLight() *ui.Theme {
 var (
 	cnyDark  *ui.Theme
 	cnyLight *ui.Theme
+	starDark  *ui.Theme
+	starLight *ui.Theme
+	roseDark  *ui.Theme
+	roseLight *ui.Theme
+	jadeDark  *ui.Theme
+	jadeLight *ui.Theme
+	indigoDark  *ui.Theme
+	indigoLight *ui.Theme
 )
+
+// --- 满天星紫 (default): lavender → indigo ---
+// #e8e8fc #b8bcf4 #9098e8 #6870d0 #4848b0 #282880
+func starLightTheme() *ui.Theme {
+	if starLight != nil {
+		return starLight
+	}
+	t := ui.LightTheme()
+	t.Background = style.Hex("#f5f3ff")
+	t.Surface = style.Hex("#ebe7fe")
+	t.SurfaceHover = style.Hex("#ddd6fc")
+	t.SurfacePressed = style.Hex("#c4b5fd")
+	t.Border = style.Hex("#d4ccfa")
+	t.BorderStrong = style.Hex("#a5b4fc")
+	t.Text = style.Hex("#1e1b4b")
+	t.TextMuted = style.Hex("#5b6ee1")
+	t.Accent = style.Hex("#5b6ee1")
+	t.AccentHover = style.Hex("#7383ea")
+	t.AccentPressed = style.Hex("#4a5ad0")
+	t.AccentText = style.Hex("#ffffff")
+	t.InactiveAccent = style.Hex("#a5b4fc")
+	t.Danger = style.Hex("#dc2626")
+	t.Warning = style.Hex("#d97706")
+	t.Success = style.Hex("#16a34a")
+	t.Selection = style.RGBA(91, 110, 225, 0.22)
+	t.Focus = style.RGBA(91, 110, 225, 0.45)
+	t.Inverse = style.Hex("#1e1b4b")
+	t.InverseText = style.Hex("#ebe7fe")
+	starLight = t
+	return starLight
+}
+
+func starDarkTheme() *ui.Theme {
+	if starDark != nil {
+		return starDark
+	}
+	t := ui.DarkTheme()
+	t.Background = style.Hex("#12101f")
+	t.Surface = style.Hex("#1c1830")
+	t.SurfaceHover = style.Hex("#282240")
+	t.SurfacePressed = style.Hex("#342c50")
+	t.Border = style.Hex("#3a3460")
+	t.BorderStrong = style.Hex("#6870d0")
+	t.Text = style.Hex("#eceafc")
+	t.TextMuted = style.Hex("#a8a0d8")
+	t.Accent = style.Hex("#8b9cf5")
+	t.AccentHover = style.Hex("#a5b4fc")
+	t.AccentPressed = style.Hex("#6d7ff0")
+	t.AccentText = style.Hex("#12101f")
+	t.InactiveAccent = style.Hex("#5b6ee1")
+	t.Danger = style.Hex("#f87171")
+	t.Warning = style.Hex("#fbbf24")
+	t.Success = style.Hex("#4ade80")
+	t.Selection = style.RGBA(139, 156, 245, 0.3)
+	t.Focus = style.RGBA(139, 156, 245, 0.5)
+	t.Inverse = style.Hex("#eceafc")
+	t.InverseText = style.Hex("#12101f")
+	starDark = t
+	return starDark
+}
+
+// --- 粉红 rose ---
+// #f9c6e8 #f4a0d8 #ef70c0 #e940a8 #d81890 #c00070
+func roseLightTheme() *ui.Theme {
+	if roseLight != nil {
+		return roseLight
+	}
+	t := ui.LightTheme()
+	t.Background = style.Hex("#fff5fa")
+	t.Surface = style.Hex("#fdeef5")
+	t.SurfaceHover = style.Hex("#fbcfe5")
+	t.SurfacePressed = style.Hex("#f9a8d4")
+	t.Border = style.Hex("#f9c6e8")
+	t.BorderStrong = style.Hex("#f472b6")
+	t.Text = style.Hex("#4a0a2e")
+	t.TextMuted = style.Hex("#be185d")
+	t.Accent = style.Hex("#ec4899")
+	t.AccentHover = style.Hex("#f472b6")
+	t.AccentPressed = style.Hex("#db2777")
+	t.AccentText = style.Hex("#ffffff")
+	t.InactiveAccent = style.Hex("#f9a8d4")
+	t.Danger = style.Hex("#dc2626")
+	t.Warning = style.Hex("#d97706")
+	t.Success = style.Hex("#16a34a")
+	t.Selection = style.RGBA(236, 72, 153, 0.22)
+	t.Focus = style.RGBA(236, 72, 153, 0.45)
+	t.Inverse = style.Hex("#4a0a2e")
+	t.InverseText = style.Hex("#fdeef5")
+	roseLight = t
+	return roseLight
+}
+
+func roseDarkTheme() *ui.Theme {
+	if roseDark != nil {
+		return roseDark
+	}
+	t := ui.DarkTheme()
+	t.Background = style.Hex("#1f0f18")
+	t.Surface = style.Hex("#2e1824")
+	t.SurfaceHover = style.Hex("#3d2030")
+	t.SurfacePressed = style.Hex("#4c283c")
+	t.Border = style.Hex("#5a3048")
+	t.BorderStrong = style.Hex("#db2777")
+	t.Text = style.Hex("#fce7f3")
+	t.TextMuted = style.Hex("#f9a8d4")
+	t.Accent = style.Hex("#f472b6")
+	t.AccentHover = style.Hex("#f9a8d4")
+	t.AccentPressed = style.Hex("#ec4899")
+	t.AccentText = style.Hex("#1f0f18")
+	t.InactiveAccent = style.Hex("#be185d")
+	t.Danger = style.Hex("#f87171")
+	t.Warning = style.Hex("#fbbf24")
+	t.Success = style.Hex("#4ade80")
+	t.Selection = style.RGBA(244, 114, 182, 0.3)
+	t.Focus = style.RGBA(244, 114, 182, 0.5)
+	t.Inverse = style.Hex("#fce7f3")
+	t.InverseText = style.Hex("#1f0f18")
+	roseDark = t
+	return roseDark
+}
+
+// --- 翠绿 jade ---
+// #b8f5b0 #80ef78 #48e048 #20c828 #10a820 #088818
+func jadeLightTheme() *ui.Theme {
+	if jadeLight != nil {
+		return jadeLight
+	}
+	t := ui.LightTheme()
+	t.Background = style.Hex("#f2fdf3")
+	t.Surface = style.Hex("#e5fbe7")
+	t.SurfaceHover = style.Hex("#c8f7cc")
+	t.SurfacePressed = style.Hex("#a5f0ab")
+	t.Border = style.Hex("#b8f5b0")
+	t.BorderStrong = style.Hex("#4ade80")
+	t.Text = style.Hex("#0a2e12")
+	t.TextMuted = style.Hex("#15803d")
+	t.Accent = style.Hex("#22c55e")
+	t.AccentHover = style.Hex("#4ade80")
+	t.AccentPressed = style.Hex("#16a34a")
+	t.AccentText = style.Hex("#ffffff")
+	t.InactiveAccent = style.Hex("#a5f0ab")
+	t.Danger = style.Hex("#dc2626")
+	t.Warning = style.Hex("#d97706")
+	t.Success = style.Hex("#16a34a")
+	t.Selection = style.RGBA(34, 197, 94, 0.22)
+	t.Focus = style.RGBA(34, 197, 94, 0.45)
+	t.Inverse = style.Hex("#0a2e12")
+	t.InverseText = style.Hex("#e5fbe7")
+	jadeLight = t
+	return jadeLight
+}
+
+func jadeDarkTheme() *ui.Theme {
+	if jadeDark != nil {
+		return jadeDark
+	}
+	t := ui.DarkTheme()
+	t.Background = style.Hex("#0c1a10")
+	t.Surface = style.Hex("#14281a")
+	t.SurfaceHover = style.Hex("#1c3624")
+	t.SurfacePressed = style.Hex("#244430")
+	t.Border = style.Hex("#2a5038")
+	t.BorderStrong = style.Hex("#16a34a")
+	t.Text = style.Hex("#e5fbe7")
+	t.TextMuted = style.Hex("#a5f0ab")
+	t.Accent = style.Hex("#4ade80")
+	t.AccentHover = style.Hex("#86efac")
+	t.AccentPressed = style.Hex("#22c55e")
+	t.AccentText = style.Hex("#0c1a10")
+	t.InactiveAccent = style.Hex("#15803d")
+	t.Danger = style.Hex("#f87171")
+	t.Warning = style.Hex("#fbbf24")
+	t.Success = style.Hex("#4ade80")
+	t.Selection = style.RGBA(74, 222, 128, 0.3)
+	t.Focus = style.RGBA(74, 222, 128, 0.5)
+	t.Inverse = style.Hex("#e5fbe7")
+	t.InverseText = style.Hex("#0c1a10")
+	jadeDark = t
+	return jadeDark
+}
+
+// --- 靛蓝 indigo (blue → navy) ---
+// #e0eaff #b0c4f0 #8098e0 #6078c0 #4058a0 #203878
+func indigoLightTheme() *ui.Theme {
+	if indigoLight != nil {
+		return indigoLight
+	}
+	t := ui.LightTheme()
+	t.Background = style.Hex("#f4f7ff")
+	t.Surface = style.Hex("#e8eeff")
+	t.SurfaceHover = style.Hex("#d4deff")
+	t.SurfacePressed = style.Hex("#b0c4f0")
+	t.Border = style.Hex("#c8d4f8")
+	t.BorderStrong = style.Hex("#8098e0")
+	t.Text = style.Hex("#0f1e4a")
+	t.TextMuted = style.Hex("#3d5aa8")
+	t.Accent = style.Hex("#4c6ef5")
+	t.AccentHover = style.Hex("#6d8cff")
+	t.AccentPressed = style.Hex("#3b5bdb")
+	t.AccentText = style.Hex("#ffffff")
+	t.InactiveAccent = style.Hex("#b0c4f0")
+	t.Danger = style.Hex("#dc2626")
+	t.Warning = style.Hex("#d97706")
+	t.Success = style.Hex("#16a34a")
+	t.Selection = style.RGBA(76, 110, 245, 0.22)
+	t.Focus = style.RGBA(76, 110, 245, 0.45)
+	t.Inverse = style.Hex("#0f1e4a")
+	t.InverseText = style.Hex("#e8eeff")
+	indigoLight = t
+	return indigoLight
+}
+
+func indigoDarkTheme() *ui.Theme {
+	if indigoDark != nil {
+		return indigoDark
+	}
+	t := ui.DarkTheme()
+	t.Background = style.Hex("#0c1428")
+	t.Surface = style.Hex("#141e3a")
+	t.SurfaceHover = style.Hex("#1c2a4c")
+	t.SurfacePressed = style.Hex("#243660")
+	t.Border = style.Hex("#2a3f70")
+	t.BorderStrong = style.Hex("#3b5bdb")
+	t.Text = style.Hex("#e8eeff")
+	t.TextMuted = style.Hex("#b0c4f0")
+	t.Accent = style.Hex("#748ffc")
+	t.AccentHover = style.Hex("#91a7ff")
+	t.AccentPressed = style.Hex("#4c6ef5")
+	t.AccentText = style.Hex("#0c1428")
+	t.InactiveAccent = style.Hex("#3d5aa8")
+	t.Danger = style.Hex("#f87171")
+	t.Warning = style.Hex("#fbbf24")
+	t.Success = style.Hex("#4ade80")
+	t.Selection = style.RGBA(116, 143, 252, 0.3)
+	t.Focus = style.RGBA(116, 143, 252, 0.5)
+	t.Inverse = style.Hex("#e8eeff")
+	t.InverseText = style.Hex("#0c1428")
+	indigoDark = t
+	return indigoDark
+}
 
 // ApplyThemeLocked applies the theme pair for id on the current window context.
 // Must run on the UI thread (view render or window.Update).
 func ApplyThemeLocked(id string) {
 	c := ui.Current()
 	switch NormalizeTheme(id) {
+	case ThemeStar:
+		c.SetThemes(starLightTheme(), starDarkTheme())
 	case ThemeCNY:
 		c.SetThemes(CNYThemeLight(), CNYThemeDark())
 	case ThemeSpring:
@@ -377,7 +662,14 @@ func ApplyThemeLocked(id string) {
 		c.SetThemes(lotusLight(), lotusDark())
 	case ThemeGold:
 		c.SetThemes(goldLight(), goldDark())
+	case ThemeRose:
+		c.SetThemes(roseLightTheme(), roseDarkTheme())
+	case ThemeJade:
+		c.SetThemes(jadeLightTheme(), jadeDarkTheme())
+	case ThemeIndigo:
+		c.SetThemes(indigoLightTheme(), indigoDarkTheme())
 	default:
+		// system follow
 		c.SetThemes(nil, nil)
 	}
 }

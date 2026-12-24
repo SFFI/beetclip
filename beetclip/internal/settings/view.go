@@ -42,20 +42,12 @@ func versionLabel() string {
 	}
 	return "v" + v
 }
-// hrow avoids ui.Row: it panics on TabPanels dispose (mygo beta.15).
-func hrow(styles ...s.Attr) func(func()) {
-	base := []s.Attr{s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center)}
-	base = append(base, styles...)
-	return func(children func()) {
-		ui.Column().Style(base...).Children(children)
-	}
-}
 
 func (p *Panel) View() {
 	// Header row is OUTSIDE ScrollView: a SpaceBetween Row as a direct child
 	// of ScrollView crashes on TabPanels dispose (nil unsubscribe).
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
-		ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+		ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
 			ui.Text(versionLabel()).Style(muted)
 		})
@@ -92,7 +84,7 @@ func (p *Panel) View() {
 					})
 				})
 
-				// Theme selection lives in the header swatches; settings shows current name.
+				// Theme name; swatches live in the window header.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.Theme()).Style(muted)
 					ui.Dynamic(func() {
@@ -250,7 +242,7 @@ func (p *Panel) RenderDialogs() {
 				}
 				for _, f := range fields {
 					f := f
-					ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8)).Children(func() {
 						ui.Text(f.Label).Style(s.Width(140))
 						if f.Secret {
 							ui.TextInput(f.Value).Placeholder(f.Placeholder).Password(true).Style(s.Width(s.Fill))

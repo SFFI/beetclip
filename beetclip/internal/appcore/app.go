@@ -36,11 +36,9 @@ const (
 	settingHotkey      = "hotkey"
 	settingLimit       = "history_limit"
 	SettingBackend     = "search_backend"
-	settingRedis       = "redis_addr"
 	SettingCloseAction = "close_action"
 	SettingOpenLogin   = "open_at_login"
 	settingTab         = "ui_tab"
-	settingPluginsOpen = "ui_plugins_open"
 )
 
 // Close-button actions.
@@ -59,6 +57,7 @@ type App struct {
 	// panel / window state
 	Tab              *ui.Signal[int]
 	Query            *ui.Signal[string]
+	FavQuery         *ui.Signal[string] // independent of history search
 	Items            *ui.Store[[]store.Item]
 	Favorites        *ui.Store[[]store.Item]
 	Status           *ui.Signal[string]
@@ -77,7 +76,6 @@ type App struct {
 	FavMetrics       RowMetrics
 	Quick            QuickPicker
 	CloseAction      *ui.Signal[string] // ask | tray | quit
-	PluginsOpen      *ui.Signal[bool]   // expand other-plugin list
 	OpenLogin        *ui.Signal[bool]   // start at login
 	HKRecording      *ui.Signal[bool]   // hotkey field recording
 	HKDisplay        *ui.Signal[string] // hotkey field text
@@ -169,18 +167,14 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 	default:
 		closeAct = CloseAsk
 	}
-	pluginsOpen := false
-	if v, _ := st.GetSetting(ctx, settingPluginsOpen); v == "1" {
-		pluginsOpen = true
-	}
 	// Prefer stored preference; sync from OS when the app is ready (avoid
 	// blocking in unit tests where the main loop is not running).
 	openLogin := false
 	if v, _ := st.GetSetting(ctx, SettingOpenLogin); v == "1" {
 		openLogin = true
 	}
-	themeID := ThemeDefault
-	if v, err := st.GetSetting(ctx, SettingTheme); err == nil && v != "" {
+	themeID := ThemeStar // 满天星紫 default
+	if v, err := st.GetSetting(ctx, SettingTheme); err == nil && strings.TrimSpace(v) != "" {
 		themeID = NormalizeTheme(v)
 	}
 	poemMin := loadPoemInterval(st)
@@ -199,6 +193,7 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		Watcher:          w,
 		Tab:              ui.NewSignal(0),
 		Query:            ui.NewSignal(""),
+		FavQuery:         ui.NewSignal(""),
 		Items:            ui.NewStore([]store.Item{}),
 		Favorites:        ui.NewStore([]store.Item{}),
 		Status:           ui.NewSignal(locales.Ready()),
@@ -212,7 +207,6 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		ListScroll:       ui.NewScrollState(),
 		FavScroll:        ui.NewScrollState(),
 		CloseAction:      ui.NewSignal(closeAct),
-		PluginsOpen:      ui.NewSignal(pluginsOpen),
 		OpenLogin:        ui.NewSignal(openLogin),
 		HKRecording:      ui.NewSignal(false),
 		HKDisplay:        ui.NewSignal(hkDisplayFor(hk)),
@@ -252,6 +246,7 @@ func (a *App) Refresh() {
 func (a *App) refreshLocked() {
 	ctx := context.Background()
 	q := a.Query.Get()
+	fq := a.FavQuery.Get()
 	limit := pageSize
 
 	// Prefer SearchRouter so external full-text backends actually serve queries.
@@ -279,12 +274,32 @@ func (a *App) refreshLocked() {
 	a.ResetListWindow()
 	a.MoreAvail.Set(len(list) >= pageSize)
 	a.Items.Set(list)
-	favs, err := a.St.ListPage(ctx, q, true, limit, 0)
-	if err == nil {
-		a.Favorites.Set(favs)
-	}
+	a.refreshFavoritesLocked(ctx, fq, limit)
 	if a.RT != nil {
 		a.BackendName.Set(a.RT.ActiveName())
+	}
+}
+
+// RefreshFavorites reloads only the favorites list (history search does not filter it).
+func (a *App) RefreshFavorites() {
+	a.updateUI(func() {
+		ctx := context.Background()
+		fq := a.FavQuery.Get()
+		favs, err := a.St.ListPage(ctx, fq, true, pageSize, 0)
+		if err != nil {
+			a.Status.Set(locales.LoadFailed(err.Error()))
+			return
+		}
+		a.ResetFavWindow()
+		a.Favorites.Set(favs)
+	})
+}
+
+func (a *App) refreshFavoritesLocked(ctx context.Context, fq string, limit int) {
+	favs, err := a.St.ListPage(ctx, fq, true, limit, 0)
+	if err == nil {
+		a.ResetFavWindow()
+		a.Favorites.Set(favs)
 	}
 }
 
@@ -421,11 +436,6 @@ func (a *App) ApplySettings() {
 	// UI selections restored on next launch.
 	_ = a.St.SetSetting(ctx, settingTab, strconv.Itoa(a.Tab.Get()))
 	a.SetPoemIntervalMin(a.PoemIntervalMinutes())
-	if a.PluginsOpen.Get() {
-		_ = a.St.SetSetting(ctx, settingPluginsOpen, "1")
-	} else {
-		_ = a.St.SetSetting(ctx, settingPluginsOpen, "0")
-	}
 	// Login item
 	wantLogin := a.OpenLogin.Get()
 	_ = a.St.SetSetting(ctx, SettingOpenLogin, BoolSetting(wantLogin))

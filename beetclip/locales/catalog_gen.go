@@ -538,6 +538,18 @@ func (msgs Messages) SearchHistory() string {
 	return Catalog.Format(msgs.locale, "searchHistory", nil)
 }
 
+// SearchFavorites says "搜索收藏…"
+// in the language the app shows.
+func SearchFavorites() string {
+	return Catalog.Say("searchFavorites", nil)
+}
+
+// SearchFavorites says "搜索收藏…"
+// in the language of msgs.
+func (msgs Messages) SearchFavorites() string {
+	return Catalog.Format(msgs.locale, "searchFavorites", nil)
+}
+
 // Refresh says "刷新"
 // in the language the app shows.
 func Refresh() string {
@@ -898,78 +910,6 @@ func (msgs Messages) RedisCache() string {
 	return Catalog.Format(msgs.locale, "redisCache", nil)
 }
 
-// MockTest says "Mock（测试）"
-// in the language the app shows.
-func MockTest() string {
-	return Catalog.Say("mockTest", nil)
-}
-
-// MockTest says "Mock（测试）"
-// in the language of msgs.
-func (msgs Messages) MockTest() string {
-	return Catalog.Format(msgs.locale, "mockTest", nil)
-}
-
-// NotesSection says "说明"
-// in the language the app shows.
-func NotesSection() string {
-	return Catalog.Say("notesSection", nil)
-}
-
-// NotesSection says "说明"
-// in the language of msgs.
-func (msgs Messages) NotesSection() string {
-	return Catalog.Format(msgs.locale, "notesSection", nil)
-}
-
-// HintPluginSettings says "· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）"
-// in the language the app shows.
-func HintPluginSettings() string {
-	return Catalog.Say("hintPluginSettings", nil)
-}
-
-// HintPluginSettings says "· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）"
-// in the language of msgs.
-func (msgs Messages) HintPluginSettings() string {
-	return Catalog.Format(msgs.locale, "hintPluginSettings", nil)
-}
-
-// HintFullText says "· Meilisearch：全文检索"
-// in the language the app shows.
-func HintFullText() string {
-	return Catalog.Say("hintFullText", nil)
-}
-
-// HintFullText says "· Meilisearch：全文检索"
-// in the language of msgs.
-func (msgs Messages) HintFullText() string {
-	return Catalog.Format(msgs.locale, "hintFullText", nil)
-}
-
-// HintCache says "· Redis：仅缓存，全文仍走本地"
-// in the language the app shows.
-func HintCache() string {
-	return Catalog.Say("hintCache", nil)
-}
-
-// HintCache says "· Redis：仅缓存，全文仍走本地"
-// in the language of msgs.
-func (msgs Messages) HintCache() string {
-	return Catalog.Format(msgs.locale, "hintCache", nil)
-}
-
-// HintAI says "· AI 整理历史：v1 不含，后续版本提供"
-// in the language the app shows.
-func HintAI() string {
-	return Catalog.Say("hintAI", nil)
-}
-
-// HintAI says "· AI 整理历史：v1 不含，后续版本提供"
-// in the language of msgs.
-func (msgs Messages) HintAI() string {
-	return Catalog.Format(msgs.locale, "hintAI", nil)
-}
-
 // SaveGeneral says "保存通用设置"
 // in the language the app shows.
 func SaveGeneral() string {
@@ -1066,6 +1006,18 @@ func (msgs Messages) ThemeDefault() string {
 	return Catalog.Format(msgs.locale, "themeDefault", nil)
 }
 
+// ThemeStar says "满天星紫"
+// in the language the app shows.
+func ThemeStar() string {
+	return Catalog.Say("themeStar", nil)
+}
+
+// ThemeStar says "满天星紫"
+// in the language of msgs.
+func (msgs Messages) ThemeStar() string {
+	return Catalog.Format(msgs.locale, "themeStar", nil)
+}
+
 // ThemeCNY says "新年红"
 // in the language the app shows.
 func ThemeCNY() string {
@@ -1124,6 +1076,42 @@ func ThemeGold() string {
 // in the language of msgs.
 func (msgs Messages) ThemeGold() string {
 	return Catalog.Format(msgs.locale, "themeGold", nil)
+}
+
+// ThemeRose says "粉红"
+// in the language the app shows.
+func ThemeRose() string {
+	return Catalog.Say("themeRose", nil)
+}
+
+// ThemeRose says "粉红"
+// in the language of msgs.
+func (msgs Messages) ThemeRose() string {
+	return Catalog.Format(msgs.locale, "themeRose", nil)
+}
+
+// ThemeJade says "翠绿"
+// in the language the app shows.
+func ThemeJade() string {
+	return Catalog.Say("themeJade", nil)
+}
+
+// ThemeJade says "翠绿"
+// in the language of msgs.
+func (msgs Messages) ThemeJade() string {
+	return Catalog.Format(msgs.locale, "themeJade", nil)
+}
+
+// ThemeIndigo says "靛蓝"
+// in the language the app shows.
+func ThemeIndigo() string {
+	return Catalog.Say("themeIndigo", nil)
+}
+
+// ThemeIndigo says "靛蓝"
+// in the language of msgs.
+func (msgs Messages) ThemeIndigo() string {
+	return Catalog.Format(msgs.locale, "themeIndigo", nil)
 }
 
 // ThemeHint says "在顶栏右侧色点切换主题（悬停显示名称）"

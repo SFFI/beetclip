@@ -1,9 +1,6 @@
 package plugs
 
 import (
-	"context"
-	"strings"
-
 	"github.com/beetclip/beetclip/internal/appcore"
 	"github.com/beetclip/beetclip/locales"
 	s "github.com/egoist/mygo/style"
@@ -97,6 +94,4 @@ func (p *Panel) View() {
 		})
 		ui.Text(locales.ImportPluginHint()).Style(muted)
 	})
-	_ = context.Background
-	_ = strings.TrimSpace
 }

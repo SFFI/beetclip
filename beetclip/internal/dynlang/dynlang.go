@@ -26,12 +26,6 @@ func DirCandidates(exePath, userData string) []string {
 	return dirs
 }
 
-// HasCatalog reports whether dir contains at least one <tag>.json (not counting metadata-only).
-func HasCatalog(dir string) bool {
-	tags, _ := Tags(dir)
-	return len(tags) > 0
-}
-
 // Tags lists BCP 47 tags from *.json files in dir (sorted).
 func Tags(dir string) ([]string, error) {
 	entries, err := os.ReadDir(dir)

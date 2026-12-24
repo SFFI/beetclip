@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 import (
 	"context"
@@ -19,7 +19,9 @@ import (
 
 func TestRapidTabSwitch(t *testing.T) {
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(func() { st.Close() })
 	rt := search.NewRouter(search.NewLocal(st))
 	w := capture.NewWatcher(capture.Options{Store: st, Router: rt})

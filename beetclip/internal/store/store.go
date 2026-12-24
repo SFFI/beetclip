@@ -227,7 +227,9 @@ func (s *Store) ListPage(ctx context.Context, query string, favoritesOnly bool, 
 		args = append(args, like, like)
 	}
 	sql += ` ORDER BY i.last_seen_at DESC LIMIT ? OFFSET ?`
-	if offset < 0 { offset = 0 }
+	if offset < 0 {
+		offset = 0
+	}
 	args = append(args, limit, offset)
 
 	rows, err := s.db.Query(ctx, sql, args...)

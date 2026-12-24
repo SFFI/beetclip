@@ -73,7 +73,7 @@ func TestFavoriteKeptOnPrune(t *testing.T) {
 
 	// Add many non-favorites
 	for i := 0; i < 10; i++ {
-		text := string(rune('a' + i)) + "-item"
+		text := string(rune('a'+i)) + "-item"
 		if _, _, err := s.UpsertFromCapture(ctx, KindText, text, HashText(text), "", "", 1); err != nil {
 			t.Fatal(err)
 		}

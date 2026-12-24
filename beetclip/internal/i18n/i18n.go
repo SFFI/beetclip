@@ -42,9 +42,3 @@ func Tags(appLangs []string, langDirs ...string) []string {
 func AppTags(langDirs ...string) []string {
 	return Tags(mygo.App.Languages(), langDirs...)
 }
-
-// Load reads locale JSON from candidates (preferred first).
-// Returns catalog, selected directory, and error.
-func Load(candidates []string, fallback string) (cat any, dir string, err error) {
-	return dynlang.Load(candidates, fallback)
-}

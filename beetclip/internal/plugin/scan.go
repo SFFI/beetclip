@@ -12,10 +12,10 @@ import (
 
 // Check levels for ScanReport items.
 const (
-	LevelPass  = "pass"
-	LevelWarn  = "warn"
-	LevelFail  = "fail"
-	LevelInfo  = "info"
+	LevelPass = "pass"
+	LevelWarn = "warn"
+	LevelFail = "fail"
+	LevelInfo = "info"
 )
 
 // Check is one security/structure check outcome.
@@ -28,11 +28,11 @@ type Check struct {
 
 // DefenderStatus is best-effort AV scan outcome.
 const (
-	DefenderClean      = "clean"
-	DefenderThreat     = "threat"
+	DefenderClean       = "clean"
+	DefenderThreat      = "threat"
 	DefenderUnavailable = "unavailable"
-	DefenderError      = "error"
-	DefenderSkipped    = "skipped"
+	DefenderError       = "error"
+	DefenderSkipped     = "skipped"
 )
 
 // DefenderResult reports optional Microsoft Defender scan.

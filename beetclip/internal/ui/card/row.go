@@ -15,6 +15,8 @@ type Actions struct {
 	Activate       func(store.Item)
 	ToggleFavorite func(store.Item)
 	Delete         func(id string)
+	// Edit opens the favorite note/tags editor; nil hides the button.
+	Edit func(store.Item)
 }
 
 // Row renders one history or favorite card.
@@ -51,6 +53,14 @@ func Row(it store.Item, showNote bool, actions Actions) ui.Element {
 							ui.Icon(favSVG).Style(s.FontSize(15), s.TextColor(favColor))
 						}).
 						OnClick(func() { actions.ToggleFavorite(it) })
+					if showNote && actions.Edit != nil {
+						ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
+							Tooltip(locales.EditNote()).
+							Children(func() {
+								ui.Icon(iconEdit).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))
+							}).
+							OnClick(func() { actions.Edit(it) })
+					}
 					ui.ButtonBase().Style(s.Padding(4), s.Radius(6)).
 						Children(func() {
 							ui.Icon(iconTrash).Style(s.FontSize(15), s.TextColor(s.Palette.TextMuted))

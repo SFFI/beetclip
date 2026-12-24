@@ -4,8 +4,11 @@ import "testing"
 
 func TestNormalizeTheme(t *testing.T) {
 	cases := map[string]string{
-		"":          ThemeDefault,
+		"":          ThemeStar,
+		"star":      ThemeStar,
+		"满天星紫":      ThemeStar,
 		"default":   ThemeDefault,
+		"system":    ThemeDefault,
 		"CNY":       ThemeCNY,
 		"newyear":   ThemeCNY,
 		"spring":    ThemeSpring,
@@ -15,7 +18,10 @@ func TestNormalizeTheme(t *testing.T) {
 		"lotus":     ThemeLotus,
 		"藕荷":        ThemeLotus,
 		"gold":      ThemeGold,
-		"unknown":   ThemeDefault,
+		"rose":      ThemeRose,
+		"jade":      ThemeJade,
+		"indigo":    ThemeIndigo,
+		"unknown":   ThemeStar,
 	}
 	for in, want := range cases {
 		if got := NormalizeTheme(in); got != want {
@@ -25,8 +31,11 @@ func TestNormalizeTheme(t *testing.T) {
 }
 
 func TestThemeRegistry(t *testing.T) {
-	if len(AllThemeIDs()) != 6 {
-		t.Fatalf("want 6 themes, got %d", len(AllThemeIDs()))
+	if len(AllThemeIDs()) != 10 {
+		t.Fatalf("want 10 themes, got %d", len(AllThemeIDs()))
+	}
+	if AllThemeIDs()[0] != ThemeStar {
+		t.Fatalf("star should be default first, got %q", AllThemeIDs()[0])
 	}
 	seen := map[string]bool{}
 	for _, id := range AllThemeIDs() {
@@ -47,7 +56,7 @@ func TestSwatchColorsDiffer(t *testing.T) {
 	if SwatchColor(ThemeCNY) == SwatchColor(ThemeSpring) {
 		t.Fatal("cny and spring should differ")
 	}
-	if SwatchColor(ThemeDefault) == "" {
-		t.Fatal("default color empty")
+	if SwatchColor(ThemeStar) == SwatchColor(ThemeRose) {
+		t.Fatal("star and rose should differ")
 	}
 }

@@ -151,7 +151,7 @@ func extractOne(f *zip.File, target string, budget int64) (int64, error) {
 // singleTopPrefix returns "dir/" if all entries share one top-level directory
 // and that dir contains manifest.json.
 func singleTopPrefix(names map[string]*zip.File) (string, bool) {
-tops := map[string]struct{}{}
+	tops := map[string]struct{}{}
 	for name := range names {
 		i := strings.Index(name, "/")
 		if i <= 0 {
