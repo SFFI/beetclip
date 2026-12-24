@@ -74,7 +74,7 @@ func (p *Panel) RenderDialog() {
 			ui.Text(locales.TagsLabel()).Style(muted)
 			ui.TextInput(p.app.FavTags).Placeholder(locales.TagsPlaceholder())
 			ui.Text(p.app.FavError).Style(s.TextColor(s.Palette.Danger))
-			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Justify(s.End)).Children(func() {
 				ui.Button(locales.Cancel()).OnClick(func() { p.app.FavOpen.Set(false) })
 				ui.PrimaryButton(locales.SaveFavorite()).OnClick(func() { p.app.SaveFavorite() })
 			})

@@ -26,10 +26,9 @@ func NewPanel(a *appcore.App, h *history.Panel, f *favorites.Panel, st *settings
 }
 
 func (p *Panel) View() {
-	// Re-apply when ThemeName changes (and once on first render).
-	ui.Effect(func() {
-		appcore.ApplyThemeLocked(p.app.ThemeName.Get())
-	})
+	// Theme is applied from main after Show (window.Update) and SetThemeID.
+	// Do not call ui.Current()/SetThemes here: rebuilding during View or
+	// Show dispose has crashed the app.
 
 	// Fixed chrome on top; tab body is a single shrinking region so
 	// ScrollViews are clipped to the window and can scroll to the last row.
@@ -38,27 +37,19 @@ func (p *Panel) View() {
 			// Header quote from locales/data/poems.json (rotates on a timer).
 			ui.Text(p.app.Motto).
 				Tooltip("BeetClip").
-				Style(titleSt, s.MaxWidth(s.Fill), s.SingleLine(true), s.Grow(1))
+				Style(titleSt, s.MaxWidth(s.Fill), s.SingleLine(true))
 			// Theme quick-switch: color swatches only; text lives in tooltips.
 			p.themeSwatches()
 		})
 
 		ui.Segmented(p.app.Tab, locales.TabHistory(), locales.TabFavorites(), locales.TabPlugs(), locales.TabSettings())
-
-		// Remaining height only — must shrink, not expand to content.
-		ui.Column().Style(
-			s.Width(s.Fill),
-			s.Height(s.Fill),
-			s.MinHeight(0),
-			s.Shrink(1),
-			s.Grow(1),
-			s.Gap(0),
-		).Children(func() {
-			ui.Show(func() bool { return p.app.Tab.Get() == 0 }, p.history.View)
-			ui.Show(func() bool { return p.app.Tab.Get() == 1 }, p.favorites.View)
-			ui.Show(func() bool { return p.app.Tab.Get() == 2 }, p.plugs.View)
-			ui.Show(func() bool { return p.app.Tab.Get() == 3 }, p.settings.View)
-		})
+		// TabPanels: panels must not use ui.Row (dispose crash on mygo beta.15).
+		ui.TabPanels(p.app.Tab,
+			p.history.View,
+			p.favorites.View,
+			p.plugs.View,
+			p.settings.View,
+		)
 	})
 
 	p.favorites.RenderDialog()

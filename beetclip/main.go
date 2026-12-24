@@ -85,6 +85,13 @@ func handleTrayClick() {
 }
 
 func main() {
+	defer func() {
+		if r := recover(); r != nil {
+			path, _ := mygo.App.Path(mygo.PathLogs)
+			writePanicLog("main", path)
+			writePanicLog("main", r)
+		}
+	}()
 	// Official updater window; manual checks only (no background polling).
 	mygo.Use(updater.New(updater.Options{
 		DisableAutomaticChecks: true,
@@ -171,7 +178,6 @@ func main() {
 	settingsPanel := settings.NewPanel(a)
 	shellPanel := shell.NewPanel(a, historyPanel, favoritesPanel, settingsPanel, plugs.NewPanel(a))
 	a.Quick = historyPanel.Quick()
-	a.StartMottoTicker()
 	var stopKeyWatch func()
 
 	// try restore backend
@@ -215,6 +221,7 @@ func main() {
 				},
 			},
 		})
+		// 系统托盘
 		tray, err := mygo.NewTray(mygo.TrayOptions{
 			Icon:    icon,
 			ToolTip: locales.TrayTooltip(),
@@ -309,6 +316,11 @@ func main() {
 		a.OpenMain = showMain
 
 		mainWin.Show()
+		// Apply theme + start quote ticker on the UI thread.
+		mainWin.Update(func() {
+			// appcore.ApplyThemeLocked(a.ThemeName.Get())
+			a.StartMottoTicker()
+		})
 
 		keyToastInst := keytoast.New()
 		stopKeyWatch = winutil.WatchKeyChords(
@@ -355,8 +367,9 @@ func main() {
 	})
 
 	if err := mygo.App.Run(); err != nil {
-		log.Fatal(err)
+		writePanicLog("RUNTIME ERROR", err)
 	}
+
 	if stopKeyWatch != nil {
 		stopKeyWatch()
 	}

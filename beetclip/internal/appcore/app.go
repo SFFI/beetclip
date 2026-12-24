@@ -57,35 +57,35 @@ type App struct {
 	Watcher *capture.Watcher
 
 	// panel / window state
-	Tab         *ui.Signal[int]
-	Query       *ui.Signal[string]
-	Items       *ui.Store[[]store.Item]
-	Favorites   *ui.Store[[]store.Item]
-	Status      *ui.Signal[string]
-	Paused      *ui.Signal[bool]
-	Hotkey      *ui.Signal[string]
-	HotkeyKS    *ui.Signal[ui.KeyShortcut]
-	BackendName *ui.Signal[string]
-	ActivePlug  *ui.Signal[string] // "local" or plugin name currently running
-	LimitStr    *ui.Signal[string]
-	MoreAvail   *ui.Signal[bool]
-	ListScroll  *ui.ScrollState
-	FavScroll   *ui.ScrollState
-	ListRows    []ui.Element
-	FavRows     []ui.Element
-	ListMetrics RowMetrics
-	FavMetrics  RowMetrics
-	Quick       QuickPicker
-	CloseAction *ui.Signal[string] // ask | tray | quit
-	PluginsOpen *ui.Signal[bool]   // expand other-plugin list
-	OpenLogin   *ui.Signal[bool]   // start at login
-	HKRecording *ui.Signal[bool]   // hotkey field recording
-	HKDisplay   *ui.Signal[string] // hotkey field text
-	ThemeName   *ui.Signal[string] // default | cny
-	Motto       *ui.Signal[string] // header quote
-	PoemIntervalMin *ui.Signal[int]
+	Tab              *ui.Signal[int]
+	Query            *ui.Signal[string]
+	Items            *ui.Store[[]store.Item]
+	Favorites        *ui.Store[[]store.Item]
+	Status           *ui.Signal[string]
+	Paused           *ui.Signal[bool]
+	Hotkey           *ui.Signal[string]
+	HotkeyKS         *ui.Signal[ui.KeyShortcut]
+	BackendName      *ui.Signal[string]
+	ActivePlug       *ui.Signal[string] // "local" or plugin name currently running
+	LimitStr         *ui.Signal[string]
+	MoreAvail        *ui.Signal[bool]
+	ListScroll       *ui.ScrollState
+	FavScroll        *ui.ScrollState
+	ListRows         []ui.Element
+	FavRows          []ui.Element
+	ListMetrics      RowMetrics
+	FavMetrics       RowMetrics
+	Quick            QuickPicker
+	CloseAction      *ui.Signal[string] // ask | tray | quit
+	PluginsOpen      *ui.Signal[bool]   // expand other-plugin list
+	OpenLogin        *ui.Signal[bool]   // start at login
+	HKRecording      *ui.Signal[bool]   // hotkey field recording
+	HKDisplay        *ui.Signal[string] // hotkey field text
+	ThemeName        *ui.Signal[string] // default | cny
+	Motto            *ui.Signal[string] // header quote
+	PoemIntervalMin  *ui.Signal[int]
 	PoemIntervalText *ui.Signal[string]
-	mottoRunning    atomic.Bool
+	mottoRunning     atomic.Bool
 
 	// favorite editor
 	FavOpen   *ui.Signal[bool]
@@ -169,12 +169,6 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 	default:
 		closeAct = CloseAsk
 	}
-	tabN := 0
-	if v, _ := st.GetSetting(ctx, settingTab); v == "1" || v == "2" || v == "3" {
-		if n, err := strconv.Atoi(v); err == nil {
-			tabN = n
-		}
-	}
 	pluginsOpen := false
 	if v, _ := st.GetSetting(ctx, settingPluginsOpen); v == "1" {
 		pluginsOpen = true
@@ -200,56 +194,62 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 	_ = os.MkdirAll(cfgDir, 0o755)
 
 	return &App{
-		St:          st,
-		RT:          rt,
-		Watcher:     w,
-		Tab:         ui.NewSignal(tabN),
-		Query:       ui.NewSignal(""),
-		Items:       ui.NewStore([]store.Item{}),
-		Favorites:   ui.NewStore([]store.Item{}),
-		Status:      ui.NewSignal(locales.Ready()),
-		Paused:      ui.NewSignal(false),
-		Hotkey:      ui.NewSignal(hk),
-		HotkeyKS:    ui.NewSignal(ks),
-		BackendName: ui.NewSignal(backend),
-		ActivePlug:  ui.NewSignal(firstNonEmpty(backend, "local")),
-		LimitStr:    ui.NewSignal(limit),
-		MoreAvail:   ui.NewSignal(true),
-		ListScroll:  ui.NewScrollState(),
-		FavScroll:   ui.NewScrollState(),
-		CloseAction: ui.NewSignal(closeAct),
-		PluginsOpen: ui.NewSignal(pluginsOpen),
-		OpenLogin:   ui.NewSignal(openLogin),
-		HKRecording: ui.NewSignal(false),
-		HKDisplay:   ui.NewSignal(hkDisplayFor(hk)),
-		FavOpen:     ui.NewSignal(false),
-		FavItemID:   ui.NewSignal(""),
-		FavNote:     ui.NewSignal(""),
-		FavTags:     ui.NewSignal(""),
-		FavError:    ui.NewSignal(""),
-		PlugOpen:    ui.NewSignal(false),
-		PlugTitle:   ui.NewSignal(""),
-		PlugName:    ui.NewSignal(""),
-		PlugError:   ui.NewSignal(""),
-		PlugFields:  ui.NewStore([]PluginField{}),
-		PlugTesting: ui.NewSignal(false),
-		ImportOpen:  ui.NewSignal(false),
-		ImportTitle: ui.NewSignal(""),
-		ImportError: ui.NewSignal(""),
-		ImportLines: ui.NewStore([]string{}),
-		ImportLevel: ui.NewSignal("pass"),
-		LangRev:     ui.NewSignal(0),
-		ThemeName:   ui.NewSignal(themeID),
-		Motto:       ui.NewSignal("BeetClip"),
-		PoemIntervalMin: ui.NewSignal(poemMin),
+		St:               st,
+		RT:               rt,
+		Watcher:          w,
+		Tab:              ui.NewSignal(0),
+		Query:            ui.NewSignal(""),
+		Items:            ui.NewStore([]store.Item{}),
+		Favorites:        ui.NewStore([]store.Item{}),
+		Status:           ui.NewSignal(locales.Ready()),
+		Paused:           ui.NewSignal(false),
+		Hotkey:           ui.NewSignal(hk),
+		HotkeyKS:         ui.NewSignal(ks),
+		BackendName:      ui.NewSignal(backend),
+		ActivePlug:       ui.NewSignal(firstNonEmpty(backend, "local")),
+		LimitStr:         ui.NewSignal(limit),
+		MoreAvail:        ui.NewSignal(true),
+		ListScroll:       ui.NewScrollState(),
+		FavScroll:        ui.NewScrollState(),
+		CloseAction:      ui.NewSignal(closeAct),
+		PluginsOpen:      ui.NewSignal(pluginsOpen),
+		OpenLogin:        ui.NewSignal(openLogin),
+		HKRecording:      ui.NewSignal(false),
+		HKDisplay:        ui.NewSignal(hkDisplayFor(hk)),
+		FavOpen:          ui.NewSignal(false),
+		FavItemID:        ui.NewSignal(""),
+		FavNote:          ui.NewSignal(""),
+		FavTags:          ui.NewSignal(""),
+		FavError:         ui.NewSignal(""),
+		PlugOpen:         ui.NewSignal(false),
+		PlugTitle:        ui.NewSignal(""),
+		PlugName:         ui.NewSignal(""),
+		PlugError:        ui.NewSignal(""),
+		PlugFields:       ui.NewStore([]PluginField{}),
+		PlugTesting:      ui.NewSignal(false),
+		ImportOpen:       ui.NewSignal(false),
+		ImportTitle:      ui.NewSignal(""),
+		ImportError:      ui.NewSignal(""),
+		ImportLines:      ui.NewStore([]string{}),
+		ImportLevel:      ui.NewSignal("pass"),
+		LangRev:          ui.NewSignal(0),
+		ThemeName:        ui.NewSignal(themeID),
+		Motto:            ui.NewSignal("BeetClip"),
+		PoemIntervalMin:  ui.NewSignal(poemMin),
 		PoemIntervalText: ui.NewSignal(strconv.Itoa(poemMin)),
-		ImagesDir:   imagesDir,
-		PluginDir:   pluginDir,
-		ConfigDir:   cfgDir,
+		ImagesDir:        imagesDir,
+		PluginDir:        pluginDir,
+		ConfigDir:        cfgDir,
 	}
 }
 
 func (a *App) Refresh() {
+	// Marshal all signal writes: Refresh can run from scroll/search paths
+	// and must not mutate the reactive graph outside Handle.
+	a.updateUI(a.refreshLocked)
+}
+
+func (a *App) refreshLocked() {
 	ctx := context.Background()
 	q := a.Query.Get()
 	limit := pageSize
@@ -265,11 +265,7 @@ func (a *App) Refresh() {
 				ids = append(ids, h.ID)
 			}
 			list, err = a.St.ListByIDs(ctx, ids)
-			if res.Degraded {
-				a.BackendName.Set(res.Backend)
-			} else {
-				a.BackendName.Set(res.Backend)
-			}
+			a.BackendName.Set(res.Backend)
 		} else {
 			list, err = a.St.ListPage(ctx, q, false, limit, 0)
 		}
@@ -293,7 +289,14 @@ func (a *App) Refresh() {
 }
 
 func (a *App) SetStatus(msg string) {
-	a.Status.Set(msg)
+	if a == nil {
+		return
+	}
+	// Always marshal to the UI thread: Status.Set from a goroutine races
+	// the reactive graph and corrupts Tab click (nil subscriber).
+	a.updateUI(func() {
+		a.Status.Set(msg)
+	})
 }
 
 // copyToClipboard writes item payload and marks self-write.
@@ -333,9 +336,7 @@ func (a *App) OnItemClick(it store.Item) {
 				if a.HideWindow != nil {
 					a.HideWindow()
 				}
-				if a != nil {
-					a.SetStatus(locales.MinimizedToTray())
-				}
+				a.SetStatus(locales.MinimizedToTray())
 			}
 		}(prev)
 	}
@@ -606,18 +607,19 @@ func (a *App) DoSavePluginSettings(sc *search.Sidecar, name string) {
 		return
 	}
 	// If this backend is active, restart so new settings load.
-	active := a.BackendName.Get()
+	// DoSavePluginSettings runs on a goroutine — marshal all UI/state writes.
 	a.updateUI(func() {
+		active := a.BackendName.Get()
 		a.PlugOpen.Set(false)
 		a.SetStatus(locales.PluginSettingsSaved(name))
 		if a.PlugSidecar != nil && a.PlugSidecar != sc {
 			_ = a.PlugSidecar.Close()
 		}
 		a.PlugSidecar = nil
+		if active == name {
+			a.ActivateBackend(name)
+		}
 	})
-	if active == name {
-		a.ActivateBackend(name)
-	}
 }
 
 func (a *App) ClosePluginSettings() {

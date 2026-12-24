@@ -13,7 +13,9 @@ func (a *App) LanguageTags() []string {
 	if a == nil {
 		return clipi18n.AppTags()
 	}
-	_ = a.LangRev.Get()
+	if a.LangRev != nil {
+		_ = a.LangRev.Get()
+	}
 	dirs := a.LangCandidates()
 	if a.LangDir != "" {
 		// Prefer the last successfully loaded dir first.

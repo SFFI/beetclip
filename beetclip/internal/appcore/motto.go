@@ -16,10 +16,10 @@ const SettingPoemInterval = "poem_interval_min"
 // DefaultPoemIntervalMin is used when unset or invalid.
 const DefaultPoemIntervalMin = 5
 
-// StartMottoTicker rotates the header quote immediately, then on an interval
-// the user can change in settings (minutes). Safe to call once from main.
+// StartMottoTicker rotates the header quote on an interval. Call only after
+// the window has set App.Update so Motto.Set never runs off the UI thread.
 func (a *App) StartMottoTicker() {
-	if a == nil || a.mottoRunning.Swap(true) {
+	if a == nil || a.Update == nil || a.mottoRunning.Swap(true) {
 		return
 	}
 	a.rotateMotto()
@@ -43,11 +43,12 @@ func (a *App) rotateMotto() {
 }
 
 // PoemIntervalMinutes returns the configured interval (min 1).
+// Peek: called from a background ticker, not a UI binding.
 func (a *App) PoemIntervalMinutes() int {
 	if a == nil || a.PoemIntervalMin == nil {
 		return DefaultPoemIntervalMin
 	}
-	n := a.PoemIntervalMin.Get()
+	n := a.PoemIntervalMin.Peek()
 	if n < 1 {
 		return DefaultPoemIntervalMin
 	}
@@ -65,7 +66,9 @@ func (a *App) SetPoemIntervalMin(n int) {
 	if n > 24*60 {
 		n = 24 * 60
 	}
-	a.PoemIntervalMin.Set(n)
+	a.updateUI(func() {
+		a.PoemIntervalMin.Set(n)
+	})
 	if a.St != nil {
 		_ = a.St.SetSetting(context.Background(), SettingPoemInterval, strconv.Itoa(n))
 	}

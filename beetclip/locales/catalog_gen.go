@@ -37,7 +37,7 @@ func In(locale string) Messages { return Messages{locale} }
 // Ready says "就绪"
 // in the language the app shows.
 func Ready() string {
-	return i18n.Say(func(l string) string { return In(l).Ready() })
+	return Catalog.Say("ready", nil)
 }
 
 // Ready says "就绪"
@@ -49,7 +49,7 @@ func (msgs Messages) Ready() string {
 // LoadFailed says "加载失败: {err}"
 // in the language the app shows.
 func LoadFailed(err string) string {
-	return i18n.Say(func(l string) string { return In(l).LoadFailed(err) })
+	return Catalog.Say("loadFailed", map[string]any{"err": err})
 }
 
 // LoadFailed says "加载失败: {err}"
@@ -61,7 +61,7 @@ func (msgs Messages) LoadFailed(err string) string {
 // CopiedImage says "已复制图片"
 // in the language the app shows.
 func CopiedImage() string {
-	return i18n.Say(func(l string) string { return In(l).CopiedImage() })
+	return Catalog.Say("copiedImage", nil)
 }
 
 // CopiedImage says "已复制图片"
@@ -73,7 +73,7 @@ func (msgs Messages) CopiedImage() string {
 // ReadImageFailed says "读取图片失败"
 // in the language the app shows.
 func ReadImageFailed() string {
-	return i18n.Say(func(l string) string { return In(l).ReadImageFailed() })
+	return Catalog.Say("readImageFailed", nil)
 }
 
 // ReadImageFailed says "读取图片失败"
@@ -85,7 +85,7 @@ func (msgs Messages) ReadImageFailed() string {
 // Copied says "已复制"
 // in the language the app shows.
 func Copied() string {
-	return i18n.Say(func(l string) string { return In(l).Copied() })
+	return Catalog.Say("copied", nil)
 }
 
 // Copied says "已复制"
@@ -97,7 +97,7 @@ func (msgs Messages) Copied() string {
 // NoteRequired says "备注必填"
 // in the language the app shows.
 func NoteRequired() string {
-	return i18n.Say(func(l string) string { return In(l).NoteRequired() })
+	return Catalog.Say("noteRequired", nil)
 }
 
 // NoteRequired says "备注必填"
@@ -109,7 +109,7 @@ func (msgs Messages) NoteRequired() string {
 // Favorited says "已收藏"
 // in the language the app shows.
 func Favorited() string {
-	return i18n.Say(func(l string) string { return In(l).Favorited() })
+	return Catalog.Say("favorited", nil)
 }
 
 // Favorited says "已收藏"
@@ -121,7 +121,7 @@ func (msgs Messages) Favorited() string {
 // Unfavorited says "已取消收藏"
 // in the language the app shows.
 func Unfavorited() string {
-	return i18n.Say(func(l string) string { return In(l).Unfavorited() })
+	return Catalog.Say("unfavorited", nil)
 }
 
 // Unfavorited says "已取消收藏"
@@ -133,7 +133,7 @@ func (msgs Messages) Unfavorited() string {
 // Deleted says "已删除"
 // in the language the app shows.
 func Deleted() string {
-	return i18n.Say(func(l string) string { return In(l).Deleted() })
+	return Catalog.Say("deleted", nil)
 }
 
 // Deleted says "已删除"
@@ -145,7 +145,7 @@ func (msgs Messages) Deleted() string {
 // ClearedNonFav says "已清空 {count} 条非收藏"
 // in the language the app shows.
 func ClearedNonFav(count int) string {
-	return i18n.Say(func(l string) string { return In(l).ClearedNonFav(count) })
+	return Catalog.Say("clearedNonFav", map[string]any{"count": count})
 }
 
 // ClearedNonFav says "已清空 {count} 条非收藏"
@@ -157,7 +157,7 @@ func (msgs Messages) ClearedNonFav(count int) string {
 // SettingsSaved says "设置已保存"
 // in the language the app shows.
 func SettingsSaved() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsSaved() })
+	return Catalog.Say("settingsSaved", nil)
 }
 
 // SettingsSaved says "设置已保存"
@@ -169,7 +169,7 @@ func (msgs Messages) SettingsSaved() string {
 // LocalNoPluginSettings says "本地后端没有插件设置"
 // in the language the app shows.
 func LocalNoPluginSettings() string {
-	return i18n.Say(func(l string) string { return In(l).LocalNoPluginSettings() })
+	return Catalog.Say("localNoPluginSettings", nil)
 }
 
 // LocalNoPluginSettings says "本地后端没有插件设置"
@@ -181,7 +181,7 @@ func (msgs Messages) LocalNoPluginSettings() string {
 // PluginNotFound says "未找到插件 {name}"
 // in the language the app shows.
 func PluginNotFound(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginNotFound(name) })
+	return Catalog.Say("pluginNotFound", map[string]any{"name": name})
 }
 
 // PluginNotFound says "未找到插件 {name}"
@@ -193,7 +193,7 @@ func (msgs Messages) PluginNotFound(name string) string {
 // PluginSettingsTitle says "{name} 设置"
 // in the language the app shows.
 func PluginSettingsTitle(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginSettingsTitle(name) })
+	return Catalog.Say("pluginSettingsTitle", map[string]any{"name": name})
 }
 
 // PluginSettingsTitle says "{name} 设置"
@@ -205,7 +205,7 @@ func (msgs Messages) PluginSettingsTitle(name string) string {
 // PluginSettingsSaved says "{name} 设置已保存"
 // in the language the app shows.
 func PluginSettingsSaved(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginSettingsSaved(name) })
+	return Catalog.Say("pluginSettingsSaved", map[string]any{"name": name})
 }
 
 // PluginSettingsSaved says "{name} 设置已保存"
@@ -217,7 +217,7 @@ func (msgs Messages) PluginSettingsSaved(name string) string {
 // LocalAlreadyRunning says "本地检索已在运行"
 // in the language the app shows.
 func LocalAlreadyRunning() string {
-	return i18n.Say(func(l string) string { return In(l).LocalAlreadyRunning() })
+	return Catalog.Say("localAlreadyRunning", nil)
 }
 
 // LocalAlreadyRunning says "本地检索已在运行"
@@ -229,7 +229,7 @@ func (msgs Messages) LocalAlreadyRunning() string {
 // AlreadyRunning says "{name} 已在运行"
 // in the language the app shows.
 func AlreadyRunning(name string) string {
-	return i18n.Say(func(l string) string { return In(l).AlreadyRunning(name) })
+	return Catalog.Say("alreadyRunning", map[string]any{"name": name})
 }
 
 // AlreadyRunning says "{name} 已在运行"
@@ -241,7 +241,7 @@ func (msgs Messages) AlreadyRunning(name string) string {
 // UsingLocal says "使用本地检索"
 // in the language the app shows.
 func UsingLocal() string {
-	return i18n.Say(func(l string) string { return In(l).UsingLocal() })
+	return Catalog.Say("usingLocal", nil)
 }
 
 // UsingLocal says "使用本地检索"
@@ -253,7 +253,7 @@ func (msgs Messages) UsingLocal() string {
 // PluginMissingFallback says "未找到插件: {name}（回退本地）"
 // in the language the app shows.
 func PluginMissingFallback(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginMissingFallback(name) })
+	return Catalog.Say("pluginMissingFallback", map[string]any{"name": name})
 }
 
 // PluginMissingFallback says "未找到插件: {name}（回退本地）"
@@ -265,7 +265,7 @@ func (msgs Messages) PluginMissingFallback(name string) string {
 // StartFailed says "启动失败: {err}"
 // in the language the app shows.
 func StartFailed(err string) string {
-	return i18n.Say(func(l string) string { return In(l).StartFailed(err) })
+	return Catalog.Say("startFailed", map[string]any{"err": err})
 }
 
 // StartFailed says "启动失败: {err}"
@@ -277,7 +277,7 @@ func (msgs Messages) StartFailed(err string) string {
 // StartedBackend says "已启动: {name}"
 // in the language the app shows.
 func StartedBackend(name string) string {
-	return i18n.Say(func(l string) string { return In(l).StartedBackend(name) })
+	return Catalog.Say("startedBackend", map[string]any{"name": name})
 }
 
 // StartedBackend says "已启动: {name}"
@@ -289,7 +289,7 @@ func (msgs Messages) StartedBackend(name string) string {
 // HotkeyCleared says "已清除全局快捷键"
 // in the language the app shows.
 func HotkeyCleared() string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyCleared() })
+	return Catalog.Say("hotkeyCleared", nil)
 }
 
 // HotkeyCleared says "已清除全局快捷键"
@@ -301,7 +301,7 @@ func (msgs Messages) HotkeyCleared() string {
 // HotkeyUnset says "未设置全局快捷键"
 // in the language the app shows.
 func HotkeyUnset() string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyUnset() })
+	return Catalog.Say("hotkeyUnset", nil)
 }
 
 // HotkeyUnset says "未设置全局快捷键"
@@ -313,7 +313,7 @@ func (msgs Messages) HotkeyUnset() string {
 // HotkeyActive says "全局快捷键已生效: {keys}"
 // in the language the app shows.
 func HotkeyActive(keys string) string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyActive(keys) })
+	return Catalog.Say("hotkeyActive", map[string]any{"keys": keys})
 }
 
 // HotkeyActive says "全局快捷键已生效: {keys}"
@@ -325,7 +325,7 @@ func (msgs Messages) HotkeyActive(keys string) string {
 // HotkeyRegisterFailed says "快捷键注册失败"
 // in the language the app shows.
 func HotkeyRegisterFailed() string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyRegisterFailed() })
+	return Catalog.Say("hotkeyRegisterFailed", nil)
 }
 
 // HotkeyRegisterFailed says "快捷键注册失败"
@@ -337,7 +337,7 @@ func (msgs Messages) HotkeyRegisterFailed() string {
 // HotkeyRegisterFailedWith says "快捷键注册失败: {err}"
 // in the language the app shows.
 func HotkeyRegisterFailedWith(err string) string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyRegisterFailedWith(err) })
+	return Catalog.Say("hotkeyRegisterFailedWith", map[string]any{"err": err})
 }
 
 // HotkeyRegisterFailedWith says "快捷键注册失败: {err}"
@@ -349,7 +349,7 @@ func (msgs Messages) HotkeyRegisterFailedWith(err string) string {
 // HotkeyRecording says "请按下快捷键组合…（Esc 取消，Backspace 清除）"
 // in the language the app shows.
 func HotkeyRecording() string {
-	return i18n.Say(func(l string) string { return In(l).HotkeyRecording() })
+	return Catalog.Say("hotkeyRecording", nil)
 }
 
 // HotkeyRecording says "请按下快捷键组合…（Esc 取消，Backspace 清除）"
@@ -361,7 +361,7 @@ func (msgs Messages) HotkeyRecording() string {
 // TabHistory says "历史"
 // in the language the app shows.
 func TabHistory() string {
-	return i18n.Say(func(l string) string { return In(l).TabHistory() })
+	return Catalog.Say("tabHistory", nil)
 }
 
 // TabHistory says "历史"
@@ -373,7 +373,7 @@ func (msgs Messages) TabHistory() string {
 // TabFavorites says "收藏"
 // in the language the app shows.
 func TabFavorites() string {
-	return i18n.Say(func(l string) string { return In(l).TabFavorites() })
+	return Catalog.Say("tabFavorites", nil)
 }
 
 // TabFavorites says "收藏"
@@ -385,7 +385,7 @@ func (msgs Messages) TabFavorites() string {
 // TabSettings says "设置"
 // in the language the app shows.
 func TabSettings() string {
-	return i18n.Say(func(l string) string { return In(l).TabSettings() })
+	return Catalog.Say("tabSettings", nil)
 }
 
 // TabSettings says "设置"
@@ -397,7 +397,7 @@ func (msgs Messages) TabSettings() string {
 // TabPlugs says "插件"
 // in the language the app shows.
 func TabPlugs() string {
-	return i18n.Say(func(l string) string { return In(l).TabPlugs() })
+	return Catalog.Say("tabPlugs", nil)
 }
 
 // TabPlugs says "插件"
@@ -409,7 +409,7 @@ func (msgs Messages) TabPlugs() string {
 // FavoriteTitle says "收藏条目"
 // in the language the app shows.
 func FavoriteTitle() string {
-	return i18n.Say(func(l string) string { return In(l).FavoriteTitle() })
+	return Catalog.Say("favoriteTitle", nil)
 }
 
 // FavoriteTitle says "收藏条目"
@@ -421,7 +421,7 @@ func (msgs Messages) FavoriteTitle() string {
 // NoteRequiredLabel says "备注（必填）"
 // in the language the app shows.
 func NoteRequiredLabel() string {
-	return i18n.Say(func(l string) string { return In(l).NoteRequiredLabel() })
+	return Catalog.Say("noteRequiredLabel", nil)
 }
 
 // NoteRequiredLabel says "备注（必填）"
@@ -433,7 +433,7 @@ func (msgs Messages) NoteRequiredLabel() string {
 // NotePlaceholder says "这条记录为什么重要…"
 // in the language the app shows.
 func NotePlaceholder() string {
-	return i18n.Say(func(l string) string { return In(l).NotePlaceholder() })
+	return Catalog.Say("notePlaceholder", nil)
 }
 
 // NotePlaceholder says "这条记录为什么重要…"
@@ -445,7 +445,7 @@ func (msgs Messages) NotePlaceholder() string {
 // TagsLabel says "标签（逗号分隔，可选）"
 // in the language the app shows.
 func TagsLabel() string {
-	return i18n.Say(func(l string) string { return In(l).TagsLabel() })
+	return Catalog.Say("tagsLabel", nil)
 }
 
 // TagsLabel says "标签（逗号分隔，可选）"
@@ -457,7 +457,7 @@ func (msgs Messages) TagsLabel() string {
 // TagsPlaceholder says "工作, 待办"
 // in the language the app shows.
 func TagsPlaceholder() string {
-	return i18n.Say(func(l string) string { return In(l).TagsPlaceholder() })
+	return Catalog.Say("tagsPlaceholder", nil)
 }
 
 // TagsPlaceholder says "工作, 待办"
@@ -469,7 +469,7 @@ func (msgs Messages) TagsPlaceholder() string {
 // Cancel says "取消"
 // in the language the app shows.
 func Cancel() string {
-	return i18n.Say(func(l string) string { return In(l).Cancel() })
+	return Catalog.Say("cancel", nil)
 }
 
 // Cancel says "取消"
@@ -481,7 +481,7 @@ func (msgs Messages) Cancel() string {
 // SaveFavorite says "保存收藏"
 // in the language the app shows.
 func SaveFavorite() string {
-	return i18n.Say(func(l string) string { return In(l).SaveFavorite() })
+	return Catalog.Say("saveFavorite", nil)
 }
 
 // SaveFavorite says "保存收藏"
@@ -493,7 +493,7 @@ func (msgs Messages) SaveFavorite() string {
 // LoadingPluginSettings says "正在加载插件设置…"
 // in the language the app shows.
 func LoadingPluginSettings() string {
-	return i18n.Say(func(l string) string { return In(l).LoadingPluginSettings() })
+	return Catalog.Say("loadingPluginSettings", nil)
 }
 
 // LoadingPluginSettings says "正在加载插件设置…"
@@ -505,7 +505,7 @@ func (msgs Messages) LoadingPluginSettings() string {
 // PluginConfigHint says "配置保存在插件自己的 config 目录，由插件读写。"
 // in the language the app shows.
 func PluginConfigHint() string {
-	return i18n.Say(func(l string) string { return In(l).PluginConfigHint() })
+	return Catalog.Say("pluginConfigHint", nil)
 }
 
 // PluginConfigHint says "配置保存在插件自己的 config 目录，由插件读写。"
@@ -517,7 +517,7 @@ func (msgs Messages) PluginConfigHint() string {
 // Save says "保存"
 // in the language the app shows.
 func Save() string {
-	return i18n.Say(func(l string) string { return In(l).Save() })
+	return Catalog.Say("save", nil)
 }
 
 // Save says "保存"
@@ -529,7 +529,7 @@ func (msgs Messages) Save() string {
 // SearchHistory says "搜索历史…"
 // in the language the app shows.
 func SearchHistory() string {
-	return i18n.Say(func(l string) string { return In(l).SearchHistory() })
+	return Catalog.Say("searchHistory", nil)
 }
 
 // SearchHistory says "搜索历史…"
@@ -541,7 +541,7 @@ func (msgs Messages) SearchHistory() string {
 // Refresh says "刷新"
 // in the language the app shows.
 func Refresh() string {
-	return i18n.Say(func(l string) string { return In(l).Refresh() })
+	return Catalog.Say("refresh", nil)
 }
 
 // Refresh says "刷新"
@@ -553,7 +553,7 @@ func (msgs Messages) Refresh() string {
 // ClearNonFav says "清空非收藏"
 // in the language the app shows.
 func ClearNonFav() string {
-	return i18n.Say(func(l string) string { return In(l).ClearNonFav() })
+	return Catalog.Say("clearNonFav", nil)
 }
 
 // ClearNonFav says "清空非收藏"
@@ -565,7 +565,7 @@ func (msgs Messages) ClearNonFav() string {
 // EmptyHistory says "暂无历史。复制一些文本试试。"
 // in the language the app shows.
 func EmptyHistory() string {
-	return i18n.Say(func(l string) string { return In(l).EmptyHistory() })
+	return Catalog.Say("emptyHistory", nil)
 }
 
 // EmptyHistory says "暂无历史。复制一些文本试试。"
@@ -577,7 +577,7 @@ func (msgs Messages) EmptyHistory() string {
 // FavoritesHint says "收藏必须带备注；标签可选。"
 // in the language the app shows.
 func FavoritesHint() string {
-	return i18n.Say(func(l string) string { return In(l).FavoritesHint() })
+	return Catalog.Say("favoritesHint", nil)
 }
 
 // FavoritesHint says "收藏必须带备注；标签可选。"
@@ -589,7 +589,7 @@ func (msgs Messages) FavoritesHint() string {
 // EmptyFavorites says "暂无收藏。"
 // in the language the app shows.
 func EmptyFavorites() string {
-	return i18n.Say(func(l string) string { return In(l).EmptyFavorites() })
+	return Catalog.Say("emptyFavorites", nil)
 }
 
 // EmptyFavorites says "暂无收藏。"
@@ -601,7 +601,7 @@ func (msgs Messages) EmptyFavorites() string {
 // KindText says "文本"
 // in the language the app shows.
 func KindText() string {
-	return i18n.Say(func(l string) string { return In(l).KindText() })
+	return Catalog.Say("kindText", nil)
 }
 
 // KindText says "文本"
@@ -613,7 +613,7 @@ func (msgs Messages) KindText() string {
 // KindImage says "图片"
 // in the language the app shows.
 func KindImage() string {
-	return i18n.Say(func(l string) string { return In(l).KindImage() })
+	return Catalog.Say("kindImage", nil)
 }
 
 // KindImage says "图片"
@@ -625,7 +625,7 @@ func (msgs Messages) KindImage() string {
 // ImagePlaceholder says "[图片]"
 // in the language the app shows.
 func ImagePlaceholder() string {
-	return i18n.Say(func(l string) string { return In(l).ImagePlaceholder() })
+	return Catalog.Say("imagePlaceholder", nil)
 }
 
 // ImagePlaceholder says "[图片]"
@@ -637,7 +637,7 @@ func (msgs Messages) ImagePlaceholder() string {
 // NotePrefix says "备注: "
 // in the language the app shows.
 func NotePrefix() string {
-	return i18n.Say(func(l string) string { return In(l).NotePrefix() })
+	return Catalog.Say("notePrefix", nil)
 }
 
 // NotePrefix says "备注: "
@@ -649,7 +649,7 @@ func (msgs Messages) NotePrefix() string {
 // TagsPrefix says "标签: "
 // in the language the app shows.
 func TagsPrefix() string {
-	return i18n.Say(func(l string) string { return In(l).TagsPrefix() })
+	return Catalog.Say("tagsPrefix", nil)
 }
 
 // TagsPrefix says "标签: "
@@ -661,7 +661,7 @@ func (msgs Messages) TagsPrefix() string {
 // Copy says "复制"
 // in the language the app shows.
 func Copy() string {
-	return i18n.Say(func(l string) string { return In(l).Copy() })
+	return Catalog.Say("copy", nil)
 }
 
 // Copy says "复制"
@@ -673,7 +673,7 @@ func (msgs Messages) Copy() string {
 // EditNote says "改备注"
 // in the language the app shows.
 func EditNote() string {
-	return i18n.Say(func(l string) string { return In(l).EditNote() })
+	return Catalog.Say("editNote", nil)
 }
 
 // EditNote says "改备注"
@@ -685,7 +685,7 @@ func (msgs Messages) EditNote() string {
 // Unfavorite says "取消收藏"
 // in the language the app shows.
 func Unfavorite() string {
-	return i18n.Say(func(l string) string { return In(l).Unfavorite() })
+	return Catalog.Say("unfavorite", nil)
 }
 
 // Unfavorite says "取消收藏"
@@ -697,7 +697,7 @@ func (msgs Messages) Unfavorite() string {
 // Delete says "删除"
 // in the language the app shows.
 func Delete() string {
-	return i18n.Say(func(l string) string { return In(l).Delete() })
+	return Catalog.Say("delete", nil)
 }
 
 // Delete says "删除"
@@ -709,7 +709,7 @@ func (msgs Messages) Delete() string {
 // General says "通用"
 // in the language the app shows.
 func General() string {
-	return i18n.Say(func(l string) string { return In(l).General() })
+	return Catalog.Say("general", nil)
 }
 
 // General says "通用"
@@ -721,7 +721,7 @@ func (msgs Messages) General() string {
 // GlobalHotkey says "全局快捷键"
 // in the language the app shows.
 func GlobalHotkey() string {
-	return i18n.Say(func(l string) string { return In(l).GlobalHotkey() })
+	return Catalog.Say("globalHotkey", nil)
 }
 
 // GlobalHotkey says "全局快捷键"
@@ -733,7 +733,7 @@ func (msgs Messages) GlobalHotkey() string {
 // ClickToRecord says "点击录制快捷键"
 // in the language the app shows.
 func ClickToRecord() string {
-	return i18n.Say(func(l string) string { return In(l).ClickToRecord() })
+	return Catalog.Say("clickToRecord", nil)
 }
 
 // ClickToRecord says "点击录制快捷键"
@@ -745,7 +745,7 @@ func (msgs Messages) ClickToRecord() string {
 // HistoryLimit says "历史上限"
 // in the language the app shows.
 func HistoryLimit() string {
-	return i18n.Say(func(l string) string { return In(l).HistoryLimit() })
+	return Catalog.Say("historyLimit", nil)
 }
 
 // HistoryLimit says "历史上限"
@@ -757,7 +757,7 @@ func (msgs Messages) HistoryLimit() string {
 // OpenAtLogin says "开机自启动"
 // in the language the app shows.
 func OpenAtLogin() string {
-	return i18n.Say(func(l string) string { return In(l).OpenAtLogin() })
+	return Catalog.Say("openAtLogin", nil)
 }
 
 // OpenAtLogin says "开机自启动"
@@ -769,7 +769,7 @@ func (msgs Messages) OpenAtLogin() string {
 // SearchBackend says "检索后端"
 // in the language the app shows.
 func SearchBackend() string {
-	return i18n.Say(func(l string) string { return In(l).SearchBackend() })
+	return Catalog.Say("searchBackend", nil)
 }
 
 // SearchBackend says "检索后端"
@@ -781,7 +781,7 @@ func (msgs Messages) SearchBackend() string {
 // OtherPlugins says "其他插件 / 切换…"
 // in the language the app shows.
 func OtherPlugins() string {
-	return i18n.Say(func(l string) string { return In(l).OtherPlugins() })
+	return Catalog.Say("otherPlugins", nil)
 }
 
 // OtherPlugins says "其他插件 / 切换…"
@@ -793,7 +793,7 @@ func (msgs Messages) OtherPlugins() string {
 // Current says "当前"
 // in the language the app shows.
 func Current() string {
-	return i18n.Say(func(l string) string { return In(l).Current() })
+	return Catalog.Say("current", nil)
 }
 
 // Current says "当前"
@@ -805,7 +805,7 @@ func (msgs Messages) Current() string {
 // PluginConnHint says "连接参数在各插件自己的设置弹框中配置"
 // in the language the app shows.
 func PluginConnHint() string {
-	return i18n.Say(func(l string) string { return In(l).PluginConnHint() })
+	return Catalog.Say("pluginConnHint", nil)
 }
 
 // PluginConnHint says "连接参数在各插件自己的设置弹框中配置"
@@ -817,7 +817,7 @@ func (msgs Messages) PluginConnHint() string {
 // Running says "已启动"
 // in the language the app shows.
 func Running() string {
-	return i18n.Say(func(l string) string { return In(l).Running() })
+	return Catalog.Say("running", nil)
 }
 
 // Running says "已启动"
@@ -829,7 +829,7 @@ func (msgs Messages) Running() string {
 // InUse says "使用中"
 // in the language the app shows.
 func InUse() string {
-	return i18n.Say(func(l string) string { return In(l).InUse() })
+	return Catalog.Say("inUse", nil)
 }
 
 // InUse says "使用中"
@@ -841,7 +841,7 @@ func (msgs Messages) InUse() string {
 // Restart says "重启"
 // in the language the app shows.
 func Restart() string {
-	return i18n.Say(func(l string) string { return In(l).Restart() })
+	return Catalog.Say("restart", nil)
 }
 
 // Restart says "重启"
@@ -853,7 +853,7 @@ func (msgs Messages) Restart() string {
 // Enable says "启用"
 // in the language the app shows.
 func Enable() string {
-	return i18n.Say(func(l string) string { return In(l).Enable() })
+	return Catalog.Say("enable", nil)
 }
 
 // Enable says "启用"
@@ -865,7 +865,7 @@ func (msgs Messages) Enable() string {
 // SettingsAction says "设置…"
 // in the language the app shows.
 func SettingsAction() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsAction() })
+	return Catalog.Say("settingsAction", nil)
 }
 
 // SettingsAction says "设置…"
@@ -877,7 +877,7 @@ func (msgs Messages) SettingsAction() string {
 // LocalFTS says "本地 FTS"
 // in the language the app shows.
 func LocalFTS() string {
-	return i18n.Say(func(l string) string { return In(l).LocalFTS() })
+	return Catalog.Say("localFTS", nil)
 }
 
 // LocalFTS says "本地 FTS"
@@ -889,7 +889,7 @@ func (msgs Messages) LocalFTS() string {
 // RedisCache says "Redis 缓存"
 // in the language the app shows.
 func RedisCache() string {
-	return i18n.Say(func(l string) string { return In(l).RedisCache() })
+	return Catalog.Say("redisCache", nil)
 }
 
 // RedisCache says "Redis 缓存"
@@ -901,7 +901,7 @@ func (msgs Messages) RedisCache() string {
 // MockTest says "Mock（测试）"
 // in the language the app shows.
 func MockTest() string {
-	return i18n.Say(func(l string) string { return In(l).MockTest() })
+	return Catalog.Say("mockTest", nil)
 }
 
 // MockTest says "Mock（测试）"
@@ -913,7 +913,7 @@ func (msgs Messages) MockTest() string {
 // NotesSection says "说明"
 // in the language the app shows.
 func NotesSection() string {
-	return i18n.Say(func(l string) string { return In(l).NotesSection() })
+	return Catalog.Say("notesSection", nil)
 }
 
 // NotesSection says "说明"
@@ -925,7 +925,7 @@ func (msgs Messages) NotesSection() string {
 // HintPluginSettings says "· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）"
 // in the language the app shows.
 func HintPluginSettings() string {
-	return i18n.Say(func(l string) string { return In(l).HintPluginSettings() })
+	return Catalog.Say("hintPluginSettings", nil)
 }
 
 // HintPluginSettings says "· 点「设置…」打开该插件自己的配置弹框（由插件声明字段）"
@@ -937,7 +937,7 @@ func (msgs Messages) HintPluginSettings() string {
 // HintFullText says "· Meilisearch：全文检索"
 // in the language the app shows.
 func HintFullText() string {
-	return i18n.Say(func(l string) string { return In(l).HintFullText() })
+	return Catalog.Say("hintFullText", nil)
 }
 
 // HintFullText says "· Meilisearch：全文检索"
@@ -949,7 +949,7 @@ func (msgs Messages) HintFullText() string {
 // HintCache says "· Redis：仅缓存，全文仍走本地"
 // in the language the app shows.
 func HintCache() string {
-	return i18n.Say(func(l string) string { return In(l).HintCache() })
+	return Catalog.Say("hintCache", nil)
 }
 
 // HintCache says "· Redis：仅缓存，全文仍走本地"
@@ -961,7 +961,7 @@ func (msgs Messages) HintCache() string {
 // HintAI says "· AI 整理历史：v1 不含，后续版本提供"
 // in the language the app shows.
 func HintAI() string {
-	return i18n.Say(func(l string) string { return In(l).HintAI() })
+	return Catalog.Say("hintAI", nil)
 }
 
 // HintAI says "· AI 整理历史：v1 不含，后续版本提供"
@@ -973,7 +973,7 @@ func (msgs Messages) HintAI() string {
 // SaveGeneral says "保存通用设置"
 // in the language the app shows.
 func SaveGeneral() string {
-	return i18n.Say(func(l string) string { return In(l).SaveGeneral() })
+	return Catalog.Say("saveGeneral", nil)
 }
 
 // SaveGeneral says "保存通用设置"
@@ -985,7 +985,7 @@ func (msgs Messages) SaveGeneral() string {
 // TestConnection says "测试当前连接"
 // in the language the app shows.
 func TestConnection() string {
-	return i18n.Say(func(l string) string { return In(l).TestConnection() })
+	return Catalog.Say("testConnection", nil)
 }
 
 // TestConnection says "测试当前连接"
@@ -997,7 +997,7 @@ func (msgs Messages) TestConnection() string {
 // ConnOk says "连接正常: {name}"
 // in the language the app shows.
 func ConnOk(name string) string {
-	return i18n.Say(func(l string) string { return In(l).ConnOk(name) })
+	return Catalog.Say("connOk", map[string]any{"name": name})
 }
 
 // ConnOk says "连接正常: {name}"
@@ -1009,7 +1009,7 @@ func (msgs Messages) ConnOk(name string) string {
 // ConnFail says "连接失败: {detail}"
 // in the language the app shows.
 func ConnFail(detail string) string {
-	return i18n.Say(func(l string) string { return In(l).ConnFail(detail) })
+	return Catalog.Say("connFail", map[string]any{"detail": detail})
 }
 
 // ConnFail says "连接失败: {detail}"
@@ -1021,7 +1021,7 @@ func (msgs Messages) ConnFail(detail string) string {
 // Language says "界面语言"
 // in the language the app shows.
 func Language() string {
-	return i18n.Say(func(l string) string { return In(l).Language() })
+	return Catalog.Say("language", nil)
 }
 
 // Language says "界面语言"
@@ -1033,7 +1033,7 @@ func (msgs Messages) Language() string {
 // CloseAction says "关闭按钮"
 // in the language the app shows.
 func CloseAction() string {
-	return i18n.Say(func(l string) string { return In(l).CloseAction() })
+	return Catalog.Say("closeAction", nil)
 }
 
 // CloseAction says "关闭按钮"
@@ -1045,7 +1045,7 @@ func (msgs Messages) CloseAction() string {
 // Theme says "主题"
 // in the language the app shows.
 func Theme() string {
-	return i18n.Say(func(l string) string { return In(l).Theme() })
+	return Catalog.Say("theme", nil)
 }
 
 // Theme says "主题"
@@ -1057,7 +1057,7 @@ func (msgs Messages) Theme() string {
 // ThemeDefault says "默认"
 // in the language the app shows.
 func ThemeDefault() string {
-	return i18n.Say(func(l string) string { return In(l).ThemeDefault() })
+	return Catalog.Say("themeDefault", nil)
 }
 
 // ThemeDefault says "默认"
@@ -1069,7 +1069,7 @@ func (msgs Messages) ThemeDefault() string {
 // ThemeCNY says "新年红"
 // in the language the app shows.
 func ThemeCNY() string {
-	return i18n.Say(func(l string) string { return In(l).ThemeCNY() })
+	return Catalog.Say("themeCNY", nil)
 }
 
 // ThemeCNY says "新年红"
@@ -1081,7 +1081,7 @@ func (msgs Messages) ThemeCNY() string {
 // CloseAsk says "询问"
 // in the language the app shows.
 func CloseAsk() string {
-	return i18n.Say(func(l string) string { return In(l).CloseAsk() })
+	return Catalog.Say("closeAsk", nil)
 }
 
 // CloseAsk says "询问"
@@ -1093,7 +1093,7 @@ func (msgs Messages) CloseAsk() string {
 // CloseTray says "最小化到托盘"
 // in the language the app shows.
 func CloseTray() string {
-	return i18n.Say(func(l string) string { return In(l).CloseTray() })
+	return Catalog.Say("closeTray", nil)
 }
 
 // CloseTray says "最小化到托盘"
@@ -1105,7 +1105,7 @@ func (msgs Messages) CloseTray() string {
 // CloseQuit says "退出程序"
 // in the language the app shows.
 func CloseQuit() string {
-	return i18n.Say(func(l string) string { return In(l).CloseQuit() })
+	return Catalog.Say("closeQuit", nil)
 }
 
 // CloseQuit says "退出程序"
@@ -1117,7 +1117,7 @@ func (msgs Messages) CloseQuit() string {
 // CheckUpdates says "检查更新"
 // in the language the app shows.
 func CheckUpdates() string {
-	return i18n.Say(func(l string) string { return In(l).CheckUpdates() })
+	return Catalog.Say("checkUpdates", nil)
 }
 
 // CheckUpdates says "检查更新"
@@ -1129,7 +1129,7 @@ func (msgs Messages) CheckUpdates() string {
 // ReloadLanguages says "重新加载语言文件"
 // in the language the app shows.
 func ReloadLanguages() string {
-	return i18n.Say(func(l string) string { return In(l).ReloadLanguages() })
+	return Catalog.Say("reloadLanguages", nil)
 }
 
 // ReloadLanguages says "重新加载语言文件"
@@ -1141,7 +1141,7 @@ func (msgs Messages) ReloadLanguages() string {
 // LangDir says "语言目录: {path}"
 // in the language the app shows.
 func LangDir(path string) string {
-	return i18n.Say(func(l string) string { return In(l).LangDir(path) })
+	return Catalog.Say("langDir", map[string]any{"path": path})
 }
 
 // LangDir says "语言目录: {path}"
@@ -1153,7 +1153,7 @@ func (msgs Messages) LangDir(path string) string {
 // LangReloaded says "语言文件已重新加载"
 // in the language the app shows.
 func LangReloaded() string {
-	return i18n.Say(func(l string) string { return In(l).LangReloaded() })
+	return Catalog.Say("langReloaded", nil)
 }
 
 // LangReloaded says "语言文件已重新加载"
@@ -1165,7 +1165,7 @@ func (msgs Messages) LangReloaded() string {
 // TrayTooltip says "BeetClip（双击打开）"
 // in the language the app shows.
 func TrayTooltip() string {
-	return i18n.Say(func(l string) string { return In(l).TrayTooltip() })
+	return Catalog.Say("trayTooltip", nil)
 }
 
 // TrayTooltip says "BeetClip（双击打开）"
@@ -1177,7 +1177,7 @@ func (msgs Messages) TrayTooltip() string {
 // TrayOpen says "打开 BeetClip"
 // in the language the app shows.
 func TrayOpen() string {
-	return i18n.Say(func(l string) string { return In(l).TrayOpen() })
+	return Catalog.Say("trayOpen", nil)
 }
 
 // TrayOpen says "打开 BeetClip"
@@ -1189,7 +1189,7 @@ func (msgs Messages) TrayOpen() string {
 // TrayPause says "暂停捕获"
 // in the language the app shows.
 func TrayPause() string {
-	return i18n.Say(func(l string) string { return In(l).TrayPause() })
+	return Catalog.Say("trayPause", nil)
 }
 
 // TrayPause says "暂停捕获"
@@ -1201,7 +1201,7 @@ func (msgs Messages) TrayPause() string {
 // TrayPaused says "已暂停捕获"
 // in the language the app shows.
 func TrayPaused() string {
-	return i18n.Say(func(l string) string { return In(l).TrayPaused() })
+	return Catalog.Say("trayPaused", nil)
 }
 
 // TrayPaused says "已暂停捕获"
@@ -1213,7 +1213,7 @@ func (msgs Messages) TrayPaused() string {
 // TrayResume says "恢复捕获"
 // in the language the app shows.
 func TrayResume() string {
-	return i18n.Say(func(l string) string { return In(l).TrayResume() })
+	return Catalog.Say("trayResume", nil)
 }
 
 // TrayResume says "恢复捕获"
@@ -1225,7 +1225,7 @@ func (msgs Messages) TrayResume() string {
 // TrayResumed says "已恢复捕获"
 // in the language the app shows.
 func TrayResumed() string {
-	return i18n.Say(func(l string) string { return In(l).TrayResumed() })
+	return Catalog.Say("trayResumed", nil)
 }
 
 // TrayResumed says "已恢复捕获"
@@ -1237,7 +1237,7 @@ func (msgs Messages) TrayResumed() string {
 // CloseDialogTitle says "要如何关闭窗口？"
 // in the language the app shows.
 func CloseDialogTitle() string {
-	return i18n.Say(func(l string) string { return In(l).CloseDialogTitle() })
+	return Catalog.Say("closeDialogTitle", nil)
 }
 
 // CloseDialogTitle says "要如何关闭窗口？"
@@ -1249,7 +1249,7 @@ func (msgs Messages) CloseDialogTitle() string {
 // CloseDialogDetail says "「最小化到托盘」继续在后台记录剪贴板；「退出程序」将完全结束应用。"
 // in the language the app shows.
 func CloseDialogDetail() string {
-	return i18n.Say(func(l string) string { return In(l).CloseDialogDetail() })
+	return Catalog.Say("closeDialogDetail", nil)
 }
 
 // CloseDialogDetail says "「最小化到托盘」继续在后台记录剪贴板；「退出程序」将完全结束应用。"
@@ -1261,7 +1261,7 @@ func (msgs Messages) CloseDialogDetail() string {
 // MinimizeToTray says "最小化到托盘"
 // in the language the app shows.
 func MinimizeToTray() string {
-	return i18n.Say(func(l string) string { return In(l).MinimizeToTray() })
+	return Catalog.Say("minimizeToTray", nil)
 }
 
 // MinimizeToTray says "最小化到托盘"
@@ -1273,7 +1273,7 @@ func (msgs Messages) MinimizeToTray() string {
 // QuitApp says "退出程序"
 // in the language the app shows.
 func QuitApp() string {
-	return i18n.Say(func(l string) string { return In(l).QuitApp() })
+	return Catalog.Say("quitApp", nil)
 }
 
 // QuitApp says "退出程序"
@@ -1285,7 +1285,7 @@ func (msgs Messages) QuitApp() string {
 // MinimizedToTray says "已最小化到托盘"
 // in the language the app shows.
 func MinimizedToTray() string {
-	return i18n.Say(func(l string) string { return In(l).MinimizedToTray() })
+	return Catalog.Say("minimizedToTray", nil)
 }
 
 // MinimizedToTray says "已最小化到托盘"
@@ -1297,7 +1297,7 @@ func (msgs Messages) MinimizedToTray() string {
 // ToastCopied says "复制"
 // in the language the app shows.
 func ToastCopied() string {
-	return i18n.Say(func(l string) string { return In(l).ToastCopied() })
+	return Catalog.Say("toastCopied", nil)
 }
 
 // ToastCopied says "复制"
@@ -1309,7 +1309,7 @@ func (msgs Messages) ToastCopied() string {
 // ToastPasting says "粘贴"
 // in the language the app shows.
 func ToastPasting() string {
-	return i18n.Say(func(l string) string { return In(l).ToastPasting() })
+	return Catalog.Say("toastPasting", nil)
 }
 
 // ToastPasting says "粘贴"
@@ -1321,7 +1321,7 @@ func (msgs Messages) ToastPasting() string {
 // ToastUndo says "撤回"
 // in the language the app shows.
 func ToastUndo() string {
-	return i18n.Say(func(l string) string { return In(l).ToastUndo() })
+	return Catalog.Say("toastUndo", nil)
 }
 
 // ToastUndo says "撤回"
@@ -1333,7 +1333,7 @@ func (msgs Messages) ToastUndo() string {
 // ToastSaved says "保存"
 // in the language the app shows.
 func ToastSaved() string {
-	return i18n.Say(func(l string) string { return In(l).ToastSaved() })
+	return Catalog.Say("toastSaved", nil)
 }
 
 // ToastSaved says "保存"
@@ -1345,7 +1345,7 @@ func (msgs Messages) ToastSaved() string {
 // QuickPick says "快速选择"
 // in the language the app shows.
 func QuickPick() string {
-	return i18n.Say(func(l string) string { return In(l).QuickPick() })
+	return Catalog.Say("quickPick", nil)
 }
 
 // QuickPick says "快速选择"
@@ -1357,7 +1357,7 @@ func (msgs Messages) QuickPick() string {
 // QuickPickTitle says "最近复制"
 // in the language the app shows.
 func QuickPickTitle() string {
-	return i18n.Say(func(l string) string { return In(l).QuickPickTitle() })
+	return Catalog.Say("quickPickTitle", nil)
 }
 
 // QuickPickTitle says "最近复制"
@@ -1369,7 +1369,7 @@ func (msgs Messages) QuickPickTitle() string {
 // QuickPickHint says "点击条目，自动填入当前输入框"
 // in the language the app shows.
 func QuickPickHint() string {
-	return i18n.Say(func(l string) string { return In(l).QuickPickHint() })
+	return Catalog.Say("quickPickHint", nil)
 }
 
 // QuickPickHint says "点击条目，自动填入当前输入框"
@@ -1381,7 +1381,7 @@ func (msgs Messages) QuickPickHint() string {
 // QuickPickEmpty says "暂无历史"
 // in the language the app shows.
 func QuickPickEmpty() string {
-	return i18n.Say(func(l string) string { return In(l).QuickPickEmpty() })
+	return Catalog.Say("quickPickEmpty", nil)
 }
 
 // QuickPickEmpty says "暂无历史"
@@ -1393,7 +1393,7 @@ func (msgs Messages) QuickPickEmpty() string {
 // ImportPlugin says "导入插件…"
 // in the language the app shows.
 func ImportPlugin() string {
-	return i18n.Say(func(l string) string { return In(l).ImportPlugin() })
+	return Catalog.Say("importPlugin", nil)
 }
 
 // ImportPlugin says "导入插件…"
@@ -1405,7 +1405,7 @@ func (msgs Messages) ImportPlugin() string {
 // ImportPluginHint says "选择 zip 插件包，通过安检后安装到本机"
 // in the language the app shows.
 func ImportPluginHint() string {
-	return i18n.Say(func(l string) string { return In(l).ImportPluginHint() })
+	return Catalog.Say("importPluginHint", nil)
 }
 
 // ImportPluginHint says "选择 zip 插件包，通过安检后安装到本机"
@@ -1417,7 +1417,7 @@ func (msgs Messages) ImportPluginHint() string {
 // PluginDocs says "开发文档"
 // in the language the app shows.
 func PluginDocs() string {
-	return i18n.Say(func(l string) string { return In(l).PluginDocs() })
+	return Catalog.Say("pluginDocs", nil)
 }
 
 // PluginDocs says "开发文档"
@@ -1429,7 +1429,7 @@ func (msgs Messages) PluginDocs() string {
 // UninstallPlugin says "卸载"
 // in the language the app shows.
 func UninstallPlugin() string {
-	return i18n.Say(func(l string) string { return In(l).UninstallPlugin() })
+	return Catalog.Say("uninstallPlugin", nil)
 }
 
 // UninstallPlugin says "卸载"
@@ -1441,7 +1441,7 @@ func (msgs Messages) UninstallPlugin() string {
 // ScanReportTitle says "插件安检报告"
 // in the language the app shows.
 func ScanReportTitle() string {
-	return i18n.Say(func(l string) string { return In(l).ScanReportTitle() })
+	return Catalog.Say("scanReportTitle", nil)
 }
 
 // ScanReportTitle says "插件安检报告"
@@ -1453,7 +1453,7 @@ func (msgs Messages) ScanReportTitle() string {
 // ScanPass says "通过"
 // in the language the app shows.
 func ScanPass() string {
-	return i18n.Say(func(l string) string { return In(l).ScanPass() })
+	return Catalog.Say("scanPass", nil)
 }
 
 // ScanPass says "通过"
@@ -1465,7 +1465,7 @@ func (msgs Messages) ScanPass() string {
 // ScanWarn says "警告"
 // in the language the app shows.
 func ScanWarn() string {
-	return i18n.Say(func(l string) string { return In(l).ScanWarn() })
+	return Catalog.Say("scanWarn", nil)
 }
 
 // ScanWarn says "警告"
@@ -1477,7 +1477,7 @@ func (msgs Messages) ScanWarn() string {
 // ScanFail says "未通过"
 // in the language the app shows.
 func ScanFail() string {
-	return i18n.Say(func(l string) string { return In(l).ScanFail() })
+	return Catalog.Say("scanFail", nil)
 }
 
 // ScanFail says "未通过"
@@ -1489,7 +1489,7 @@ func (msgs Messages) ScanFail() string {
 // InstallPlugin says "安装"
 // in the language the app shows.
 func InstallPlugin() string {
-	return i18n.Say(func(l string) string { return In(l).InstallPlugin() })
+	return Catalog.Say("installPlugin", nil)
 }
 
 // InstallPlugin says "安装"
@@ -1501,7 +1501,7 @@ func (msgs Messages) InstallPlugin() string {
 // PluginInstalled says "已安装插件 {name}"
 // in the language the app shows.
 func PluginInstalled(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginInstalled(name) })
+	return Catalog.Say("pluginInstalled", map[string]any{"name": name})
 }
 
 // PluginInstalled says "已安装插件 {name}"
@@ -1513,7 +1513,7 @@ func (msgs Messages) PluginInstalled(name string) string {
 // PluginUninstalled says "已卸载插件 {name}"
 // in the language the app shows.
 func PluginUninstalled(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginUninstalled(name) })
+	return Catalog.Say("pluginUninstalled", map[string]any{"name": name})
 }
 
 // PluginUninstalled says "已卸载插件 {name}"
@@ -1525,7 +1525,7 @@ func (msgs Messages) PluginUninstalled(name string) string {
 // PluginNotImported says "插件 {name} 不是通过导入安装的"
 // in the language the app shows.
 func PluginNotImported(name string) string {
-	return i18n.Say(func(l string) string { return In(l).PluginNotImported(name) })
+	return Catalog.Say("pluginNotImported", map[string]any{"name": name})
 }
 
 // PluginNotImported says "插件 {name} 不是通过导入安装的"
@@ -1537,7 +1537,7 @@ func (msgs Messages) PluginNotImported(name string) string {
 // PluginDocsOpened says "已打开插件开发文档"
 // in the language the app shows.
 func PluginDocsOpened() string {
-	return i18n.Say(func(l string) string { return In(l).PluginDocsOpened() })
+	return Catalog.Say("pluginDocsOpened", nil)
 }
 
 // PluginDocsOpened says "已打开插件开发文档"
@@ -1549,7 +1549,7 @@ func (msgs Messages) PluginDocsOpened() string {
 // PluginDocsMissing says "未找到插件开发文档"
 // in the language the app shows.
 func PluginDocsMissing() string {
-	return i18n.Say(func(l string) string { return In(l).PluginDocsMissing() })
+	return Catalog.Say("pluginDocsMissing", nil)
 }
 
 // PluginDocsMissing says "未找到插件开发文档"
@@ -1561,7 +1561,7 @@ func (msgs Messages) PluginDocsMissing() string {
 // DefenderClean says "Windows Defender：未发现威胁"
 // in the language the app shows.
 func DefenderClean() string {
-	return i18n.Say(func(l string) string { return In(l).DefenderClean() })
+	return Catalog.Say("defenderClean", nil)
 }
 
 // DefenderClean says "Windows Defender：未发现威胁"
@@ -1573,7 +1573,7 @@ func (msgs Messages) DefenderClean() string {
 // DefenderThreat says "Windows Defender：发现威胁，已阻止安装"
 // in the language the app shows.
 func DefenderThreat() string {
-	return i18n.Say(func(l string) string { return In(l).DefenderThreat() })
+	return Catalog.Say("defenderThreat", nil)
 }
 
 // DefenderThreat says "Windows Defender：发现威胁，已阻止安装"
@@ -1585,7 +1585,7 @@ func (msgs Messages) DefenderThreat() string {
 // DefenderUnavailable says "Windows Defender 扫描不可用"
 // in the language the app shows.
 func DefenderUnavailable() string {
-	return i18n.Say(func(l string) string { return In(l).DefenderUnavailable() })
+	return Catalog.Say("defenderUnavailable", nil)
 }
 
 // DefenderUnavailable says "Windows Defender 扫描不可用"
@@ -1597,7 +1597,7 @@ func (msgs Messages) DefenderUnavailable() string {
 // ImportedPlugins says "已导入插件"
 // in the language the app shows.
 func ImportedPlugins() string {
-	return i18n.Say(func(l string) string { return In(l).ImportedPlugins() })
+	return Catalog.Say("importedPlugins", nil)
 }
 
 // ImportedPlugins says "已导入插件"
@@ -1609,7 +1609,7 @@ func (msgs Messages) ImportedPlugins() string {
 // ImportCancel says "取消"
 // in the language the app shows.
 func ImportCancel() string {
-	return i18n.Say(func(l string) string { return In(l).ImportCancel() })
+	return Catalog.Say("importCancel", nil)
 }
 
 // ImportCancel says "取消"
@@ -1621,7 +1621,7 @@ func (msgs Messages) ImportCancel() string {
 // PoemInterval says "名言刷新（分钟）"
 // in the language the app shows.
 func PoemInterval() string {
-	return i18n.Say(func(l string) string { return In(l).PoemInterval() })
+	return Catalog.Say("poemInterval", nil)
 }
 
 // PoemInterval says "名言刷新（分钟）"
@@ -1633,7 +1633,7 @@ func (msgs Messages) PoemInterval() string {
 // PoemIntervalHint says "顶栏名言每隔 N 分钟自动更换"
 // in the language the app shows.
 func PoemIntervalHint() string {
-	return i18n.Say(func(l string) string { return In(l).PoemIntervalHint() })
+	return Catalog.Say("poemIntervalHint", nil)
 }
 
 // PoemIntervalHint says "顶栏名言每隔 N 分钟自动更换"

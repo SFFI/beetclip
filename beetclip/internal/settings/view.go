@@ -42,11 +42,24 @@ func versionLabel() string {
 	}
 	return "v" + v
 }
+// hrow avoids ui.Row: it panics on TabPanels dispose (mygo beta.15).
+func hrow(styles ...s.Attr) func(func()) {
+	base := []s.Attr{s.Width(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center)}
+	base = append(base, styles...)
+	return func(children func()) {
+		ui.Column().Style(base...).Children(children)
+	}
+}
 
 func (p *Panel) View() {
-	// ScrollView must be the only height-constrained scroller; padding lives on
-	// the inner column so the last row can scroll fully into view.
-	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(0)).Children(func() {
+	// Header row is OUTSIDE ScrollView: a SpaceBetween Row as a direct child
+	// of ScrollView crashes on TabPanels dispose (nil unsubscribe).
+	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
+		ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
+			ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
+			ui.Text(versionLabel()).Style(muted)
+		})
+
 		ui.ScrollView().Style(
 			s.Width(s.Fill),
 			s.Height(s.Fill),
@@ -56,42 +69,30 @@ func (p *Panel) View() {
 			ui.Column().Style(
 				s.Width(s.Fill),
 				s.Gap(14),
-				// Extra bottom room so the action buttons clear the scroll edge.
 				s.PaddingTop(4),
 				s.PaddingBottom(48),
 				s.PaddingLeft(16),
 				s.PaddingRight(16),
 			).Children(func() {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
-					ui.Text(locales.General()).Style(s.FontWeight(s.Bold))
-					ui.Text(versionLabel()).Style(muted)
-				})
-
-				// Language switcher — buttons from catalogs on disk / built-in.
+				// Language switcher — static buttons.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.Language()).Style(muted)
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-						ui.Dynamic(func() {
-							// Depend on LangRev so reload refreshes the button list.
-							_ = p.app.LangRev.Get()
-							tags := p.app.LanguageTags()
-							for _, tag := range tags {
-								tag := tag
-								label := labelFor(tag)
-								ui.Button(label).Style(s.MinWidth(110)).OnClick(func() {
-									mygo.App.SetLocale(tag)
-									p.app.SetStatus(locales.Language() + ": " + label)
-								})
-							}
-						})
+					ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+						for _, tag := range []string{"zh-Hans", "en"} {
+							tag := tag
+							label := labelFor(tag)
+							ui.Button(label).Style(s.MinWidth(110)).OnClick(func() {
+								mygo.App.SetLocale(tag)
+								p.app.SetStatus(locales.Language() + ": " + label)
+							})
+						}
 						ui.Button(locales.ReloadLanguages()).Style(s.MinWidth(160)).OnClick(func() {
 							p.app.ReloadLanguages()
 						})
 					})
 				})
 
-				// Field styled like MyGo ShortcutRecorder (input look) but with
-				// OnKey so Ctrl+` works — ShortcutRecorder swallows KeyBackquote.
+				// Global hotkey recorder.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.GlobalHotkey()).Style(muted)
 					ui.TextInput(p.app.HKDisplay).
@@ -112,18 +113,11 @@ func (p *Panel) View() {
 						Style(s.Width(s.Fill), s.MaxWidth(s.Fill), s.MinWidth(140))
 				})
 
-				// Login item — save immediately when the switch changes.
+				// Login item.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.OpenAtLogin()).Style(muted)
-					loginInit := false
-					ui.Watch(func() bool { return p.app.OpenLogin.Get() }, func(v, prev bool) {
-						if !loginInit {
-							loginInit = true
-							return
-						}
-						if v == prev {
-							return
-						}
+					ui.Switch(p.app.OpenLogin, locales.OpenAtLogin()).OnChange(func() {
+						v := p.app.OpenLogin.Get()
 						ctx := context.Background()
 						_ = p.app.St.SetSetting(ctx, appcore.SettingOpenLogin, appcore.BoolSetting(v))
 						if err := mygo.App.SetOpenAtLogin(v); err != nil {
@@ -135,16 +129,15 @@ func (p *Panel) View() {
 						}
 						p.app.SetStatus(locales.SettingsSaved())
 					})
-					ui.Switch(p.app.OpenLogin, locales.OpenAtLogin())
 				})
 
-				// 历史上限
+				// History limit.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.HistoryLimit()).Style(muted)
 					ui.TextInput(p.app.LimitStr).Style(s.Width(160), s.MaxWidth(s.Fill))
 				})
 
-				// Header quote refresh interval (minutes)
+				// Quote refresh interval.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.PoemInterval()).Style(muted)
 					ui.TextInput(p.app.PoemIntervalText).
@@ -160,33 +153,28 @@ func (p *Panel) View() {
 					ui.Text(locales.PoemIntervalHint()).Style(muted)
 				})
 
-				// Close-button behavior: ask | tray | quit
+				// Close-button behavior.
 				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 					ui.Text(locales.CloseAction()).Style(muted)
-					ui.Dynamic(func() {
-						cur := p.app.CloseAction.Get()
-						opt := func(label, mode string) {
-							isOn := cur == mode
-							btn := ui.Button(label).Style(s.MinWidth(120))
-							if isOn {
-								btn = btn.Style(s.MinWidth(120), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText))
-							}
-							btn.OnClick(func() {
-								p.app.CloseAction.Set(mode)
-								// Persist immediately (not only on 保存通用设置).
-								_ = p.app.St.SetSetting(context.Background(), appcore.SettingCloseAction, mode)
-								p.app.SetStatus(locales.SettingsSaved())
-							})
-						}
-						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
-							opt(locales.CloseAsk(), appcore.CloseAsk)
-							opt(locales.CloseTray(), appcore.CloseTray)
-							opt(locales.CloseQuit(), appcore.CloseQuit)
+					opt := func(label, mode string) {
+						btn := ui.Button(label).Style(s.MinWidth(120))
+						btn = btn.Style(s.When(func() bool {
+							return p.app.CloseAction.Get() == mode
+						}, s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText)))
+						btn.OnClick(func() {
+							p.app.CloseAction.Set(mode)
+							_ = p.app.St.SetSetting(context.Background(), appcore.SettingCloseAction, mode)
+							p.app.SetStatus(locales.SettingsSaved())
 						})
+					}
+					ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+						opt(locales.CloseAsk(), appcore.CloseAsk)
+						opt(locales.CloseTray(), appcore.CloseTray)
+						opt(locales.CloseQuit(), appcore.CloseQuit)
 					})
 				})
 
-				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+				ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
 					ui.PrimaryButton(locales.SaveGeneral()).OnClick(func() { p.app.ApplySettings() })
 					ui.Button(locales.CheckUpdates()).OnClick(func() {
 						updater.CheckForUpdates()
@@ -226,7 +214,7 @@ func (p *Panel) RenderDialogs() {
 					}
 				})
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
+			ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
 				ui.Button(locales.ImportCancel()).OnClick(func() { p.app.ClosePluginImport(true) })
 				ui.Dynamic(func() {
 					canInstall := p.app.ImportLevel.Get() != "fail" && p.app.ImportPending != nil
@@ -253,7 +241,7 @@ func (p *Panel) RenderDialogs() {
 				}
 				for _, f := range fields {
 					f := f
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+					ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 						ui.Text(f.Label).Style(s.Width(140))
 						if f.Secret {
 							ui.TextInput(f.Value).Placeholder(f.Placeholder).Password(true).Style(s.Width(s.Fill))
@@ -264,7 +252,7 @@ func (p *Panel) RenderDialogs() {
 				}
 			})
 			ui.Text(locales.PluginConfigHint()).Style(muted)
-			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			ui.Column().Style(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(8), s.Justify(s.End)).Children(func() {
 				ui.Button(locales.Cancel()).OnClick(func() { p.app.ClosePluginSettings() })
 				ui.PrimaryButton(locales.Save()).OnClick(func() { p.app.SavePluginSettings() })
 			})

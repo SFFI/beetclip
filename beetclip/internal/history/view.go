@@ -38,9 +38,20 @@ func (p *Panel) actions() card.Actions {
 	}
 }
 
+// hrow lays children side-by-side without ui.Row: ui.Row inside TabPanels
+// panics on dispose (nil unsubscribe) in mygo beta.15.
+func hrow() ui.Element {
+	return ui.Column().Style(
+		s.Width(s.Fill),
+		s.Direction(s.Horizontal),
+		s.Align(s.Center),
+		s.Gap(8),
+	)
+}
+
 func (p *Panel) View() {
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+		hrow().Children(func() {
 			ui.TextInput(p.app.Query).Placeholder(locales.SearchHistory()).Style(s.Width(s.Fill)).OnChange(func() { p.app.Refresh() })
 			ui.Button(locales.Refresh()).OnClick(func() { p.app.Refresh() })
 			ui.Button(locales.ClearNonFav()).OnClick(func() { p.app.ClearNonFav() })
