@@ -8,8 +8,8 @@ import (
 )
 
 // Tags lists locales available at runtime (disk override + built-ins).
-// appLangs comes from mygo.App.Languages(); langDir may be empty.
-func Tags(appLangs []string, langDir string) []string {
+// appLangs comes from mygo.App.Languages(); langDirs are probed in order.
+func Tags(appLangs []string, langDirs ...string) []string {
 	seen := map[string]bool{}
 	var tags []string
 	add := func(t string) {
@@ -22,7 +22,10 @@ func Tags(appLangs []string, langDir string) []string {
 	for _, t := range appLangs {
 		add(t)
 	}
-	if langDir != "" {
+	for _, langDir := range langDirs {
+		if langDir == "" {
+			continue
+		}
 		if disk, err := dynlang.Tags(langDir); err == nil {
 			for _, t := range disk {
 				add(t)
@@ -35,9 +38,9 @@ func Tags(appLangs []string, langDir string) []string {
 	return tags
 }
 
-// AppTags merges MyGo languages with disk override under langDir.
-func AppTags(langDir string) []string {
-	return Tags(mygo.App.Languages(), langDir)
+// AppTags merges MyGo languages with disk tags under any of langDirs.
+func AppTags(langDirs ...string) []string {
+	return Tags(mygo.App.Languages(), langDirs...)
 }
 
 // Load reads locale JSON from candidates (preferred first).

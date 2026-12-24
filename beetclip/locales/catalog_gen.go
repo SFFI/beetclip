@@ -394,6 +394,18 @@ func (msgs Messages) TabSettings() string {
 	return Catalog.Format(msgs.locale, "tabSettings", nil)
 }
 
+// TabPlugs says "插件"
+// in the language the app shows.
+func TabPlugs() string {
+	return i18n.Say(func(l string) string { return In(l).TabPlugs() })
+}
+
+// TabPlugs says "插件"
+// in the language of msgs.
+func (msgs Messages) TabPlugs() string {
+	return Catalog.Format(msgs.locale, "tabPlugs", nil)
+}
+
 // FavoriteTitle says "收藏条目"
 // in the language the app shows.
 func FavoriteTitle() string {
@@ -1028,6 +1040,42 @@ func CloseAction() string {
 // in the language of msgs.
 func (msgs Messages) CloseAction() string {
 	return Catalog.Format(msgs.locale, "closeAction", nil)
+}
+
+// Theme says "主题"
+// in the language the app shows.
+func Theme() string {
+	return i18n.Say(func(l string) string { return In(l).Theme() })
+}
+
+// Theme says "主题"
+// in the language of msgs.
+func (msgs Messages) Theme() string {
+	return Catalog.Format(msgs.locale, "theme", nil)
+}
+
+// ThemeDefault says "默认"
+// in the language the app shows.
+func ThemeDefault() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeDefault() })
+}
+
+// ThemeDefault says "默认"
+// in the language of msgs.
+func (msgs Messages) ThemeDefault() string {
+	return Catalog.Format(msgs.locale, "themeDefault", nil)
+}
+
+// ThemeCNY says "新年红"
+// in the language the app shows.
+func ThemeCNY() string {
+	return i18n.Say(func(l string) string { return In(l).ThemeCNY() })
+}
+
+// ThemeCNY says "新年红"
+// in the language of msgs.
+func (msgs Messages) ThemeCNY() string {
+	return Catalog.Format(msgs.locale, "themeCNY", nil)
 }
 
 // CloseAsk says "询问"

@@ -9,6 +9,7 @@ import (
 	"github.com/beetclip/beetclip/internal/capture"
 	"github.com/beetclip/beetclip/internal/favorites"
 	"github.com/beetclip/beetclip/internal/history"
+	"github.com/beetclip/beetclip/internal/plugs"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/settings"
 	"github.com/beetclip/beetclip/internal/shell"
@@ -35,7 +36,8 @@ func TestViewRenders(t *testing.T) {
 	h := history.NewPanel(a)
 	f := favorites.NewPanel(a)
 	st := settings.NewPanel(a)
-	shellPanel := shell.NewPanel(a, h, f, st)
+	pl := plugs.NewPanel(a)
+	shellPanel := shell.NewPanel(a, h, f, st, pl)
 	tt := ui.NewTester(shellPanel.View, 560, 720)
 	if !tt.HasText("BeetClip") {
 		t.Errorf("missing title, texts %q", tt.Texts())

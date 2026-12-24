@@ -57,22 +57,33 @@ func Tags(dir string) ([]string, error) {
 	return tags, nil
 }
 
-// Load builds a catalog from the first candidate directory that has JSON files.
+// Load builds a catalog from the candidate directory with the most *.json
+// language files (so a folder that only has zh/en does not shadow a sibling
+// that also has de.json). Ties keep the earlier (higher-priority) candidate.
 // Returns nil catalog if none found (caller keeps the embedded default).
 func Load(dirs []string, source string) (*i18n.Catalog, string, error) {
+	bestDir := ""
+	bestCount := 0
 	for _, dir := range dirs {
-		if !HasCatalog(dir) {
+		tags, err := Tags(dir)
+		if err != nil || len(tags) == 0 {
 			continue
 		}
-		abs, err := filepath.Abs(dir)
-		if err != nil {
-			abs = dir
+		if len(tags) > bestCount {
+			bestCount = len(tags)
+			bestDir = dir
 		}
-		cat, err := i18n.NewCatalog(os.DirFS(abs), source)
-		if err != nil {
-			continue
-		}
-		return cat, abs, nil
 	}
-	return nil, "", nil
+	if bestDir == "" {
+		return nil, "", nil
+	}
+	abs, err := filepath.Abs(bestDir)
+	if err != nil {
+		abs = bestDir
+	}
+	cat, err := i18n.NewCatalog(os.DirFS(abs), source)
+	if err != nil {
+		return nil, "", err
+	}
+	return cat, abs, nil
 }

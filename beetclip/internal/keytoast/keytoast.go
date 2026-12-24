@@ -65,10 +65,12 @@ func (t *Toast) view() {
 		s.Radius(10),
 		s.Opacity(0.8),
 	).Children(func() {
+		// Follow system appearance: dark text on light mode, light text on dark.
+		// Palette.Text resolves against the window theme (default: system light/dark).
 		ui.Text(func() string { return t.text.Get() }).Style(
 			s.FontSize(keyToastFontSize),
 			s.FontWeight(s.Bold),
-			s.TextColor(s.RGB(255, 255, 255)),
+			s.TextColor(s.Palette.Text),
 		)
 	})
 }

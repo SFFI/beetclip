@@ -19,10 +19,8 @@ type Actions struct {
 
 // Row renders one history or favorite card.
 func Row(it store.Item, showNote bool, actions Actions) ui.Element {
-	st := cardSt
-	if !showNote {
-		st = s.Of(cardSt, s.MarginBottom(4))
-	}
+	// Same bottom gap for history and favorites so both lists breathe.
+	st := s.Of(cardSt, s.MarginBottom(6))
 	return ui.Column().Style(st).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.SpaceBetween), s.Align(s.Center)).Children(func() {
 			ui.Text(it.LastSeenAt.Format("2006-01-02 15:04")).Style(muted)

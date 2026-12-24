@@ -22,6 +22,7 @@ import (
 	"github.com/beetclip/beetclip/internal/history"
 	"github.com/beetclip/beetclip/internal/keytoast"
 	"github.com/beetclip/beetclip/internal/plugin"
+	"github.com/beetclip/beetclip/internal/plugs"
 	"github.com/beetclip/beetclip/internal/search"
 	"github.com/beetclip/beetclip/internal/settings"
 	"github.com/beetclip/beetclip/internal/shell"
@@ -104,10 +105,12 @@ func main() {
 	})
 
 	// Prefer locale JSON on disk over the embedded catalog (hot-reloadable).
+	var startupLangDir string
 	if exe, err := os.Executable(); err == nil {
 		if cat, dir, err := dynlang.Load(dynlang.DirCandidates(exe, appcore.UserDataDir()), "zh-Hans"); err == nil && cat != nil {
 			locales.Catalog = cat
 			i18n.Register(cat)
+			startupLangDir = dir
 			log.Printf("i18n: loaded catalogs from %s", dir)
 		}
 	}
@@ -159,11 +162,14 @@ func main() {
 	})
 
 	a := appcore.New(st, rt, watcher, imagesDir, pluginDir)
+	if startupLangDir != "" {
+		a.LangDir = startupLangDir
+	}
 	currentApp = a
 	historyPanel := history.NewPanel(a)
 	favoritesPanel := favorites.NewPanel(a)
 	settingsPanel := settings.NewPanel(a)
-	shellPanel := shell.NewPanel(a, historyPanel, favoritesPanel, settingsPanel)
+	shellPanel := shell.NewPanel(a, historyPanel, favoritesPanel, settingsPanel, plugs.NewPanel(a))
 	a.Quick = historyPanel.Quick()
 	var stopKeyWatch func()
 
@@ -251,6 +257,7 @@ func main() {
 			case appcore.CloseQuit:
 				// Allow this window close; Quit is driven by tray/OS or after.
 				closeApproved.Store(true)
+				mygo.App.Quit()
 				return
 			default: // ask
 				e.PreventDefault()

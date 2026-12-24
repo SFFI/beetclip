@@ -81,6 +81,7 @@ type App struct {
 	OpenLogin   *ui.Signal[bool]   // start at login
 	HKRecording *ui.Signal[bool]   // hotkey field recording
 	HKDisplay   *ui.Signal[string] // hotkey field text
+	ThemeName   *ui.Signal[string] // default | cny
 
 	// favorite editor
 	FavOpen   *ui.Signal[bool]
@@ -112,6 +113,8 @@ type App struct {
 	PluginDir string
 	ConfigDir string
 	LangDir   string
+	// LangRev bumps when language catalogs on disk change (UI refresh trigger).
+	LangRev *ui.Signal[int]
 	// prevFocus is the window focused before BeetClip was shown (for paste).
 	PrevFocus uintptr
 
@@ -163,7 +166,7 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		closeAct = CloseAsk
 	}
 	tabN := 0
-	if v, _ := st.GetSetting(ctx, settingTab); v == "1" || v == "2" {
+	if v, _ := st.GetSetting(ctx, settingTab); v == "1" || v == "2" || v == "3" {
 		if n, err := strconv.Atoi(v); err == nil {
 			tabN = n
 		}
@@ -177,6 +180,10 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 	openLogin := false
 	if v, _ := st.GetSetting(ctx, SettingOpenLogin); v == "1" {
 		openLogin = true
+	}
+	themeID := ThemeDefault
+	if v, err := st.GetSetting(ctx, SettingTheme); err == nil && v != "" {
+		themeID = NormalizeTheme(v)
 	}
 
 	var ks ui.KeyShortcut
@@ -226,6 +233,8 @@ func New(st *store.Store, rt *search.Router, w *capture.Watcher, imagesDir, plug
 		ImportError: ui.NewSignal(""),
 		ImportLines: ui.NewStore([]string{}),
 		ImportLevel: ui.NewSignal("pass"),
+		LangRev:     ui.NewSignal(0),
+		ThemeName:   ui.NewSignal(themeID),
 		ImagesDir:   imagesDir,
 		PluginDir:   pluginDir,
 		ConfigDir:   cfgDir,

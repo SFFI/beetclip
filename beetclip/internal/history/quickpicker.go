@@ -153,6 +153,7 @@ func (p *QuickPicker) openMain() {
 }
 
 func (p *QuickPicker) view() {
+	appcore.ApplyThemeLocked(p.app.ThemeName.Get())
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Padding(10), s.Gap(8),

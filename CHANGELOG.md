@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.0
+
+### Fixes
+- **关闭按钮=退出程序**：点击关闭后立即 `Quit` 并清理托盘图标，不再残留托盘
+
+### Features
+- **插件 Tab**：主窗口新增「插件」页，集中管理检索后端、启用/重启/设置、导入插件与开发文档
+- **设置页调整**：通用设置与插件管理分离，设置页更精简
+
+### Improvements
+- **主题**：顶栏色点切换「默认 / 新年红」；新年红含浅色与深色，跟随系统外观；悬停显示名称 Tooltip
+- **语言热加载**：扫描全部候选语言目录，新增 `de.json` 等文件点「重新加载语言文件」后可出现
+- **按键提示**：文字颜色跟随系统深/浅色（浅色模式深字、深色模式浅字）
+- **收藏列表**：卡片间距与历史一致，略微拉开
+- **插件中心（承接 1.3.3-plug）**：zip 本地导入、静态安检 + Defender 尽力扫描、开发文档
+
+### Notes
+- 标签页「插件」的选中状态可在重启后恢复（`ui_tab=3`）
+
 ## 1.3.3-plug
 
 ### Features
@@ -90,20 +109,14 @@
 
 ### Features
 - **Close button behavior** (Settings → General): choose **Ask**, **Minimize to tray**, or **Quit**
-- **Plugin list UX**: only the active backend is shown by default; others hide under **Other plugins / switch…**
-- **i18n**: Simplified Chinese + English JSON catalogs; **reload language files at runtime** without rebuild
-- **Redis settings**: username, password, database index, TLS (incl. CA / skip verify / SNI), dial/read/write timeouts, key prefix, cache TTL/enabled, max retries
-- **Tray**: double-click opens the main window; tray icon uses the same artwork as the taskbar
-
-### Fixes
-- Settings and History can **scroll to the bottom** without maximizing the window
-- Missing `Sqlitecore` when using plain `go build` — **must use `mygo build` / `build.ps1`**
-- Copy `Sqlitecore.dll` beside `beetclip.exe` for the convenience path
-
-### Build
-- `beetclip/build.ps1`: MyGo packaging + stripped sidecars (`-s -w -trimpath`), ships `locales/*.json`
-- Binaries ~12MB main / ~3–7MB plugins
+- **Plugin list** shows only the active backend by default; others under a collapsible
+- **i18n**: zh/en JSON catalogs with runtime reload
+- **Redis**: ACL user/password/db, TLS, timeouts, cache options
+- **Fixes**: settings scroll-to-bottom, missing Sqlitecore crash
+- **Build**: `build.ps1` (`mygo build` + strip), unified tray/taskbar icon
+- Double-click tray opens the main window
 
 ## 1.0.0
 
-- First public release: clipboard history, favorites with notes/tags, tray + global hotkey, sidecar search plugins (Meilisearch, Elasticsearch, Redis, Memcached, mock), MIT license
+### Features
+- First release: history / favorites / tray hotkey / Sidecar search plugins / MIT license
